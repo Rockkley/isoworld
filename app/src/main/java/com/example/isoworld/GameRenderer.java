@@ -137,14 +137,14 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "void main(){ if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
         " float side=dot(d,vec2(uShadowAxis.y,-uShadowAxis.x))/uShadowRadii.x; " +
         " float along=dot(d,uShadowAxis)/uShadowRadii.y; float radius=length(vec2(side,along)); " +
-        " float ellipseAlpha=(1.0-smoothstep(0.62,1.0,radius))*0.34; " +
+        " float ellipseAlpha=(1.0-smoothstep(0.42,1.0,radius))*0.19; " +
         " ellipseAlpha*=1.0-0.12*smoothstep(0.25,1.0,abs(along)); " +
         " float alpha=mix(ellipseAlpha,vShadowAlpha*uColor.a,uShadowPolygon); " +
-        " gl_FragColor=vec4(0.025,0.032,0.040,alpha); return; } " +
+        " gl_FragColor=vec4(0.055,0.070,0.060,alpha); return; } " +
         " vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
         " float facing=dot(delta/max(dist,0.001),uForward); " +
-        " float live=smoothstep(-0.075,0.075,facing); " +
-        " live*=1.0-smoothstep(31.0,36.0,dist); " +
+        " float live=smoothstep(-0.18,0.18,facing); " +
+        " live*=1.0-smoothstep(30.0,38.0,dist); " +
         " float visibility=live; visibility=mix(visibility,1.0,uPlayer); " +
         " float occlusion=buildingOccluded(vWorldPos); " +
         " visibility*=1.0-smoothstep(0.38,0.82,occlusion); " +
