@@ -30,12 +30,12 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private float walk = 0f;
     private boolean faceCamera = false;
 
-    private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, shadowLoc, shadowPolygonLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
+    private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, buildingLoc, shadowLoc, shadowPolygonLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
     private int postProgram, sceneFbo, sceneTexture, sceneDepth, surfaceWidth, surfaceHeight;
     private FloatBuffer screenQuad;
     private boolean drawingShadow = false;
     private float shadowCenterX, shadowCenterZ, shadowAxisX, shadowAxisZ, shadowRadiusX, shadowRadiusZ;
-    private boolean drawingPlayer = false;
+    private boolean drawingPlayer = false;\n    private boolean drawingBuilding = false;
     private volatile float sunAngle = 225f;
     private static final int MEMORY_SIZE = 256;
     private static final float MEMORY_WORLD_SIZE = 96.0f;
@@ -96,7 +96,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
-        "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; " +
+        "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; uniform float uBuilding; " +
         "uniform float uShadow; uniform float uShadowPolygon; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; " +
         "varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
         "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
@@ -134,7 +134,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " for(int j=0;j<6;j++){ float tx=(float(j<3?j-3:j-2))*4.8; vec3 mn=vec3(tx-0.82,0.0,4.88); vec3 mx=vec3(tx+0.82,3.15,6.52); " +
         " if(!insideBox(p,mn,mx)) hit=hit || rayBox(start,end,mn,mx,t); } if(hit) blocked+=0.25; } " +
         " return 1.0-0.28*blocked; } " +
-        "void main(){ if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
+        "void main(){ if(uBuilding>0.5 && vNormal.y>0.72 && vWorldPos.y>1.55) discard; " +\n        " if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
         " float side=dot(d,vec2(uShadowAxis.y,-uShadowAxis.x))/uShadowRadii.x; " +
         " float along=dot(d,uShadowAxis)/uShadowRadii.y; float radius=length(vec2(side,along)); " +
         " float ellipseAlpha=(1.0-smoothstep(0.42,1.0,radius))*0.19; " +
@@ -175,7 +175,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         buildingMaxLoc = GLES20.glGetUniformLocation(program, "uBuildingMax");
         memoryLoc = GLES20.glGetUniformLocation(program, "uMemory");
         sunDirectionLoc = GLES20.glGetUniformLocation(program, "uSunDirection");
-        playerLoc = GLES20.glGetUniformLocation(program, "uPlayer");
+        playerLoc = GLES20.glGetUniformLocation(program, "uPlayer");\n        buildingLoc = GLES20.glGetUniformLocation(program, "uBuilding");
         shadowLoc = GLES20.glGetUniformLocation(program, "uShadow");
         shadowCenterLoc = GLES20.glGetUniformLocation(program, "uShadowCenter");
         shadowAxisLoc = GLES20.glGetUniformLocation(program, "uShadowAxis");
@@ -704,7 +704,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform3f(sunDirectionLoc,
             (float)Math.cos(angle) * 0.68f, 0.72f, (float)Math.sin(angle) * 0.68f);
         GLES20.glUniform1i(memoryLoc, 0);
-        GLES20.glUniform1f(playerLoc, drawingPlayer ? 1f : 0f);
+        GLES20.glUniform1f(playerLoc, drawingPlayer ? 1f : 0f);\n        GLES20.glUniform1f(buildingLoc, drawingBuilding ? 1f : 0f);
         GLES20.glUniform1f(shadowLoc, drawingShadow ? 1f : 0f);
         GLES20.glUniform1f(shadowPolygonLoc, 0f);
         GLES20.glUniform2f(shadowCenterLoc, shadowCenterX, shadowCenterZ);
