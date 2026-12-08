@@ -256,13 +256,17 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private void drawBox(float px, float py, float pz, float sx, float sy, float sz,
                          float r, float g, float b) {
-        // Building geometry remains drawable: it is the opaque obstacle.
+        // Keep the building itself visible as the solid occluder.
         boolean buildingGeometry = Math.abs(px) <= 2.8f &&
             Math.abs(pz) <= 2.8f && py >= 0f && py <= 4.6f;
 
-        // No memory or silhouettes: hidden geometry is not rendered.
-        if (!buildingGeometry && !hasLineOfSight(px, py, pz)) {
-            return;
+        boolean visible = buildingGeometry || canCharacterSee(px, py, pz);
+        if (!visible) {
+            // Unseen geometry remains in the world, but is rendered very dark.
+            // Depth testing still lets nearer visible geometry cover it.
+            r *= 0.055f;
+            g *= 0.055f;
+            b *= 0.055f;
         }
 
         Matrix.setIdentityM(model, 0);
@@ -271,8 +275,26 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         draw(r, g, b);
     }
 
-    private boolean hasLineOfSight(float tx, float ty, float tz) {
-        // Visibility is measured from the character's eyes, not the camera.
+    private boolean canCharacterSee(float tx, float ty, float tz) {
+        float dx = tx - x;
+        float dz = tz - z;
+        float distanceSq = dx * dx + dz * dz;
+
+        // The character has a forward 180-degree field of view.
+        // Anything in the rear hemisphere is unseen, regardless of camera angle.
+        if (distanceSq > 0.0001f) {
+            float invDistance = 1f / (float)Math.sqrt(distanceSq);
+            float forwardX = (float)Math.sin(heading);
+            float forwardZ = (float)Math.cos(heading);
+            float forwardDot = (dx * forwardX + dz * forwardZ) * invDistance;
+            if (forwardDot <= 0.02f) return false;
+        }
+
+        return hasClearLineOfSight(tx, ty, tz);
+    }
+
+    private boolean hasClearLineOfSight(float tx, float ty, float tz) {
+        // Approximate the character's eye position, not the elevated camera.
         float ox = x, oy = 1.45f, oz = z;
         float dx = tx - ox, dy = ty - oy, dz = tz - oz;
 
@@ -282,13 +304,22 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             return false;
         }
 
-        // Tree trunks and canopies are opaque line-of-sight blockers.
+        // Trees block sight, but a tree must not hide its own trunk/canopy.
         for (int i = -3; i <= 3; i++) {
             if (i == 0) continue;
             float treeX = i * 4.8f;
+            float minX = treeX - 0.82f, maxX = treeX + 0.82f;
+            float minY = 0f, maxY = 3.15f;
+            float minZ = 4.88f, maxZ = 6.52f;
+
+            boolean targetBelongsToThisTree =
+                tx >= minX && tx <= maxX &&
+                ty >= minY && ty <= maxY &&
+                tz >= minZ && tz <= maxZ;
+            if (targetBelongsToThisTree) continue;
+
             if (rayHitsBox(ox, oy, oz, dx, dy, dz,
-                    treeX - 0.82f, 0f, 4.88f,
-                    treeX + 0.82f, 3.15f, 6.52f)) {
+                    minX, minY, minZ, maxX, maxY, maxZ)) {
                 return false;
             }
         }
