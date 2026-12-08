@@ -30,7 +30,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private float walk = 0f;
     private boolean faceCamera = false;
 
-    private int program, posLoc, normalLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc;\n    private volatile float sunAngle = 225f;
+    private int program, posLoc, normalLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc;
+    private volatile float sunAngle = 225f;
     private static final int MEMORY_SIZE = 256;
     private static final float MEMORY_WORLD_SIZE = 96.0f;
     private final byte[] explored = new byte[MEMORY_SIZE * MEMORY_SIZE];
@@ -41,7 +42,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private final float[] vp = new float[16];
     private final float[] mvp = new float[16];
     private long last = 0;
-    private FloatBuffer cube;\n    private FloatBuffer cubeNormals;
+    private FloatBuffer cube;
+    private FloatBuffer cubeNormals;
 
     private static final float[] CUBE = {
         -0.5f,-0.5f,0.5f, 0.5f,-0.5f,0.5f, 0.5f,0.5f,0.5f,
@@ -133,7 +135,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         forwardLoc = GLES20.glGetUniformLocation(program, "uForward");
         buildingMinLoc = GLES20.glGetUniformLocation(program, "uBuildingMin");
         buildingMaxLoc = GLES20.glGetUniformLocation(program, "uBuildingMax");
-        memoryLoc = GLES20.glGetUniformLocation(program, "uMemory");\n        sunDirectionLoc = GLES20.glGetUniformLocation(program, "uSunDirection");\n        normalLoc = GLES20.glGetAttribLocation(program, "aNormal");
+        memoryLoc = GLES20.glGetUniformLocation(program, "uMemory");
+        sunDirectionLoc = GLES20.glGetUniformLocation(program, "uSunDirection");
+        normalLoc = GLES20.glGetAttribLocation(program, "aNormal");
         int[] tex = new int[1];
         GLES20.glGenTextures(1, tex, 0);
         memoryTexture = tex[0];
@@ -147,7 +151,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
         cube = ByteBuffer.allocateDirect(CUBE.length * 4)
             .order(ByteOrder.nativeOrder()).asFloatBuffer();
-        cube.put(CUBE).position(0);\n        cubeNormals = ByteBuffer.allocateDirect(CUBE_NORMALS.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();\n        cubeNormals.put(CUBE_NORMALS).position(0);
+        cube.put(CUBE).position(0);
+        cubeNormals = ByteBuffer.allocateDirect(CUBE_NORMALS.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        cubeNormals.put(CUBE_NORMALS).position(0);
         last = System.nanoTime();
     }
 
@@ -466,10 +472,13 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glEnableVertexAttribArray(posLoc);
         GLES20.glVertexAttribPointer(posLoc, 3, GLES20.GL_FLOAT, false, 0, cube);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, CUBE.length / 3);
-        GLES20.glDisableVertexAttribArray(posLoc);\n        GLES20.glDisableVertexAttribArray(normalLoc);
+        GLES20.glDisableVertexAttribArray(posLoc);
+        GLES20.glDisableVertexAttribArray(normalLoc);
     }
 
-    void setSunAngle(float degrees) { sunAngle = degrees; }\n\n    void rotateBy(float delta) {
+    void setSunAngle(float degrees) { sunAngle = degrees; }
+
+    void rotateBy(float delta) {
         targetCameraYaw += delta;
         targetHeading += delta;
     }
