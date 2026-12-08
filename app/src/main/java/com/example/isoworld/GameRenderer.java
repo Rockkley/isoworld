@@ -208,7 +208,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private boolean hitsBuilding(float px, float pz) {
         float limit = BUILDING_HALF + PLAYER_CLEARANCE;
-        if (Math.abs(px) < limit && Math.abs(pz) < limit) return true;\n        return Math.abs(px + 10.0f) < 2.6f && Math.abs(pz) < 2.6f\n            || Math.abs(px - 10.0f) < 2.6f && Math.abs(pz - 6.0f) < 2.6f\n            || Math.abs(px + 8.0f) < 2.6f && Math.abs(pz - 14.0f) < 2.6f;
+        if (Math.abs(px) < limit && Math.abs(pz) < limit) return true;
+        return Math.abs(px + 10.0f) < 2.6f && Math.abs(pz) < 2.6f
+            || Math.abs(px - 10.0f) < 2.6f && Math.abs(pz - 6.0f) < 2.6f
+            || Math.abs(px + 8.0f) < 2.6f && Math.abs(pz - 14.0f) < 2.6f;
     }
 
     private void drawWorld() {
