@@ -30,7 +30,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private float walk = 0f;
     private boolean faceCamera = false;
 
-    private int program, posLoc, normalLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc;
+    private int program, posLoc, normalLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, shadowLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
+    private boolean drawingShadow = false;
+    private float shadowCenterX, shadowCenterZ, shadowAxisX, shadowAxisZ, shadowRadiusX, shadowRadiusZ;
     private boolean drawingPlayer = false;
     private volatile float sunAngle = 225f;
     private static final int MEMORY_SIZE = 256;
@@ -79,6 +81,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; " +
+        "uniform float uShadow; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; " +
         "varying vec3 vWorldPos; varying vec3 vNormal; " +
         "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
         " if(abs(dir)<0.0001) return origin>=mn && origin<=mx; " +
@@ -93,20 +96,26 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.32,0.18,0.32))) && all(lessThanEqual(p,mx+vec3(0.32,0.18,0.32))); } " +
         "float obstacleShade(vec3 p){ float shade=1.0; float t=0.0; " +
         " vec3 a=vec3(-2.45,0.0,-2.45), b=vec3(2.45,4.5,2.45); " +
-        " if(!insideBox(p,a,b) && rayBox(uEye,p,a,b,t) && t<0.999) shade*=0.10; " +
+        " if(!insideBox(p,a,b) && rayBox(uEye,p,a,b,t) && t<0.999) { float occ=1.0-smoothstep(0.94,0.999,t); shade*=mix(1.0,0.10,occ); } " +
         " vec3 a1=vec3(-12.0,0.0,-2.0), b1=vec3(-8.0,3.8,2.0); " +
-        " if(!insideBox(p,a1,b1) && rayBox(uEye,p,a1,b1,t) && t<0.999) shade*=0.10; " +
+        " if(!insideBox(p,a1,b1) && rayBox(uEye,p,a1,b1,t) && t<0.999) { float occ=1.0-smoothstep(0.94,0.999,t); shade*=mix(1.0,0.10,occ); } " +
         " vec3 a2=vec3(8.0,0.0,4.0), b2=vec3(12.0,3.8,8.0); " +
-        " if(!insideBox(p,a2,b2) && rayBox(uEye,p,a2,b2,t) && t<0.999) shade*=0.10; " +
+        " if(!insideBox(p,a2,b2) && rayBox(uEye,p,a2,b2,t) && t<0.999) { float occ=1.0-smoothstep(0.94,0.999,t); shade*=mix(1.0,0.10,occ); } " +
         " vec3 a3=vec3(-10.0,0.0,12.0), b3=vec3(-6.0,3.8,16.0); " +
-        " if(!insideBox(p,a3,b3) && rayBox(uEye,p,a3,b3,t) && t<0.999) shade*=0.10; " +
+        " if(!insideBox(p,a3,b3) && rayBox(uEye,p,a3,b3,t) && t<0.999) { float occ=1.0-smoothstep(0.94,0.999,t); shade*=mix(1.0,0.10,occ); } " +
         " for(int i=0;i<6;i++){ float tx=(float(i<3?i-3:i-2))*4.8; " +
         " vec3 tmn=vec3(tx-0.82,0.0,4.88); vec3 tmx=vec3(tx+0.82,3.15,6.52); " +
         " if(!insideBox(p,tmn,tmx) && rayBox(uEye,p,tmn-vec3(0.24,0.12,0.24),tmx+vec3(0.24,0.12,0.24),t) && t<0.999){ " +
         " float edge=max(max(tmn.x-p.x,p.x-tmx.x),max(tmn.z-p.z,p.z-tmx.z)); " +
         " float softness=1.0-smoothstep(0.0,0.24,max(edge,0.0)); " +
         " shade*=1.0-0.38*softness; } } return shade; } " +
-        "void main(){ vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
+        "void main(){ if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
+        " float side=dot(d,vec2(uShadowAxis.y,-uShadowAxis.x))/uShadowRadii.x; " +
+        " float along=dot(d,uShadowAxis)/uShadowRadii.y; float radius=length(vec2(side,along)); " +
+        " float alpha=(1.0-smoothstep(0.62,1.0,radius))*0.34; " +
+        " alpha*=1.0-0.12*smoothstep(0.25,1.0,abs(along)); " +
+        " gl_FragColor=vec4(0.035,0.045,0.052,alpha); return; } " +
+        " vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
         " float facing=dot(delta/max(dist,0.001),uForward); " +
         " float live=smoothstep(-0.10,0.10,facing); " +
         " live*=1.0-0.22*smoothstep(22.0,34.0,dist); " +
@@ -143,6 +152,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         memoryLoc = GLES20.glGetUniformLocation(program, "uMemory");
         sunDirectionLoc = GLES20.glGetUniformLocation(program, "uSunDirection");
         playerLoc = GLES20.glGetUniformLocation(program, "uPlayer");
+        shadowLoc = GLES20.glGetUniformLocation(program, "uShadow");
+        shadowCenterLoc = GLES20.glGetUniformLocation(program, "uShadowCenter");
+        shadowAxisLoc = GLES20.glGetUniformLocation(program, "uShadowAxis");
+        shadowRadiiLoc = GLES20.glGetUniformLocation(program, "uShadowRadii");
         normalLoc = GLES20.glGetAttribLocation(program, "aNormal");
         int[] tex = new int[1];
         GLES20.glGenTextures(1, tex, 0);
@@ -278,18 +291,29 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private void drawShadow(float px, float pz, float width, float depth, float height,
                             float dirX, float dirZ, float horizontal, float vertical) {
+        // A single soft elliptical penumbra replaces the old hard-edged box.
+        // Its axis and reach follow the sun; the fragment shader feathers every edge.
         float length = height * horizontal / vertical;
-        float centerX = px + dirX * length * 0.5f;
-        float centerZ = pz + dirZ * length * 0.5f;
-        float rotation = (float)Math.toDegrees(Math.atan2(dirX, dirZ));
+        float axisLength = (float)Math.sqrt(dirX * dirX + dirZ * dirZ);
+        float ax = dirX / Math.max(axisLength, 0.001f);
+        float az = dirZ / Math.max(axisLength, 0.001f);
+        shadowCenterX = px + ax * length * 0.52f;
+        shadowCenterZ = pz + az * length * 0.52f;
+        shadowAxisX = ax;
+        shadowAxisZ = az;
+        shadowRadiusX = Math.max(width * 0.66f, 0.42f);
+        shadowRadiusZ = Math.max((depth + length) * 0.53f, 0.65f);
+
         Matrix.setIdentityM(model, 0);
-        Matrix.translateM(model, 0, centerX, 0.065f, centerZ);
-        Matrix.rotateM(model, 0, rotation, 0f, 1f, 0f);
-        Matrix.scaleM(model, 0, width * 1.12f, 0.018f, depth + length);
+        Matrix.translateM(model, 0, shadowCenterX, 0.065f, shadowCenterZ);
+        Matrix.rotateM(model, 0, (float)Math.toDegrees(Math.atan2(ax, az)), 0f, 1f, 0f);
+        Matrix.scaleM(model, 0, shadowRadiusX * 2.0f, 0.018f, shadowRadiusZ * 2.0f);
         GLES20.glEnable(GLES20.GL_BLEND);
         GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
         GLES20.glDepthMask(false);
-        draw(0.055f, 0.075f, 0.085f, 0.30f);
+        drawingShadow = true;
+        draw(0.035f, 0.045f, 0.052f, 1f);
+        drawingShadow = false;
         GLES20.glDepthMask(true);
         GLES20.glDisable(GLES20.GL_BLEND);
     }
@@ -520,6 +544,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             (float)Math.cos(angle) * 0.68f, 0.72f, (float)Math.sin(angle) * 0.68f);
         GLES20.glUniform1i(memoryLoc, 0);
         GLES20.glUniform1f(playerLoc, drawingPlayer ? 1f : 0f);
+        GLES20.glUniform1f(shadowLoc, drawingShadow ? 1f : 0f);
+        GLES20.glUniform2f(shadowCenterLoc, shadowCenterX, shadowCenterZ);
+        GLES20.glUniform2f(shadowAxisLoc, shadowAxisX, shadowAxisZ);
+        GLES20.glUniform2f(shadowRadiiLoc, Math.max(shadowRadiusX, 0.001f), Math.max(shadowRadiusZ, 0.001f));
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, memoryTexture);
         GLES20.glEnableVertexAttribArray(posLoc);
