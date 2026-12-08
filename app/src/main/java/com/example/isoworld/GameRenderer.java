@@ -84,44 +84,19 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "attribute vec2 aPosition; varying vec2 vUv; void main(){ vUv=aPosition*0.5+0.5; gl_Position=vec4(aPosition,0.0,1.0); }";
     private static final String POST_FS =
         "precision mediump float; uniform sampler2D uScene; uniform vec2 uTexel; varying vec2 vUv; " +
-        "void main(){ vec4 c=texture2D(uScene,vUv); float blur=smoothstep(0.20,0.64,c.a); " +
-        "float r=blur*8.0; vec2 d=uTexel*r; vec3 sum=c.rgb*0.20; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x,0.0)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv-vec2(d.x,0.0)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv+vec2(0.0,d.y)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv-vec2(0.0,d.y)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x,d.y)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x,-d.y)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv+vec2(-d.x,d.y)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv-vec2(d.x,d.y)).rgb*0.10; " +
-        "gl_FragColor=vec4(mix(c.rgb,sum,blur*0.92),1.0); }";
+        "void main(){ vec4 c=texture2D(uScene,vUv); float blur=smoothstep(0.12,0.82,c.a); " +
+        "float r=blur*4.0; vec2 d=uTexel*r; vec3 sum=c.rgb*0.40; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x,0.0)).rgb*0.15; " +
+        "sum+=texture2D(uScene,vUv-vec2(d.x,0.0)).rgb*0.15; " +
+        "sum+=texture2D(uScene,vUv+vec2(0.0,d.y)).rgb*0.15; " +
+        "sum+=texture2D(uScene,vUv-vec2(0.0,d.y)).rgb*0.15; " +
+        "gl_FragColor=vec4(mix(c.rgb,sum,blur*0.85),1.0); }";
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; uniform float uBuilding; " +
         "uniform float uShadow; uniform float uShadowPolygon; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; " +
         "varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
-        "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
-        " if(abs(dir)<0.0001) return origin>=mn && origin<=mx; " +
-        " float a=(mn-origin)/dir; float b=(mx-origin)/dir; if(a>b){float q=a;a=b;b=q;} " +
-        " nearT=max(nearT,a); farT=min(farT,b); return nearT<=farT; } " +
-        "bool rayBox(vec3 origin,vec3 target,vec3 mn,vec3 mx,out float enterT){ " +
-        " vec3 d=target-origin; float n=0.0; float f=1.0; " +
-        " if(!slab(origin.x,d.x,mn.x,mx.x,n,f)) return false; " +
-        " if(!slab(origin.y,d.y,mn.y,mx.y,n,f)) return false; " +
-        " if(!slab(origin.z,d.z,mn.z,mx.z,n,f)) return false; " +
-        " enterT=n; return f>0.0 && n<=f; } " +
-        "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.012))) && all(lessThanEqual(p,mx+vec3(0.012))); } " +
-        "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.965; } " +
-        "float buildingOccluded(vec3 p){ vec2 right=vec2(uForward.y,-uForward.x); float blocked=0.0; " +
-        " for(int i=0;i<5;i++){ vec3 q=p; " +
-        " if(i==1) q.xz+=right*0.18; else if(i==2) q.xz-=right*0.18; " +
-        " else if(i==3) q.xz+=uForward*0.18; else if(i==4) q.xz-=uForward*0.18; " +
-        " bool hit=rayBlocked(q,vec3(-2.725,0.0,-2.725),vec3(2.725,4.36,2.725)); " +
-        " hit=hit || rayBlocked(q,vec3(-12.175,0.0,-2.175),vec3(-7.825,4.24,2.175)); " +
-        " hit=hit || rayBlocked(q,vec3(7.825,0.0,3.825),vec3(12.175,4.24,8.175)); " +
-        " hit=hit || rayBlocked(q,vec3(-10.175,0.0,11.825),vec3(-5.825,4.24,16.175)); " +
-        " if(hit) blocked+=0.2; } return blocked; } " +
         "float sunlightVisibility(vec3 p){ return 1.0; } " +
         "void main(){ if(uBuilding>0.5 && vNormal.y>0.72 && vWorldPos.y>1.55) discard; " +
         " if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
@@ -136,8 +111,6 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float live=smoothstep(-0.18,0.18,facing); " +
         " live*=1.0-smoothstep(30.0,38.0,dist); " +
         " float visibility=live; visibility=mix(visibility,1.0,uPlayer); " +
-        " float occlusion=buildingOccluded(vWorldPos); " +
-        " visibility*=1.0-smoothstep(0.10,0.90,occlusion); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
         " float sunVis=1.0; " +
         " float lighting=0.24+0.76*diffuse; lighting*=mix(0.42,1.0,sunVis); " +
@@ -232,7 +205,6 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             x + upX, 0.65f + upY, z + upZ, 0, 1, 0);
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
 
-        updateExploredMemory();
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, sceneFbo);
         GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
@@ -303,23 +275,11 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     }
 
     private void drawWorld() {
-        // Small ground tiles allow line-of-sight checks without hiding
-        // large visible areas together with a single occluded tile center.
-        for (int gx = -24; gx <= 24; gx++) {
-            for (int gz = -24; gz <= 24; gz++) {
-                drawBox(gx * 2f, -0.28f, gz * 2f, 2f, 0.45f, 2f,
-                    0.34f, 0.58f, 0.37f);
-            }
-        }
-
-        // Build the paved square from small tiles for precise occlusion.
-        for (int gx = -6; gx <= 6; gx++) {
-            for (int gz = -6; gz <= 6; gz++) {
-                drawBox(gx, -0.015f, gz, 1f, 0.08f, 1f, 0.68f, 0.66f, 0.59f);
-                drawBox(gx, 0.035f, gz, 0.96f, 0.025f, 0.96f,
-                    0.75f, 0.73f, 0.66f);
-            }
-        }
+        // Flat ground and plaza are batched into three draw calls instead of
+        // more than 2,700 individual cube submissions every frame.
+        drawBox(0f, -0.28f, 0f, 98f, 0.45f, 98f, 0.34f, 0.58f, 0.37f);
+        drawBox(0f, -0.015f, 0f, 13f, 0.08f, 13f, 0.68f, 0.66f, 0.59f);
+        drawBox(0f, 0.035f, 0f, 12.8f, 0.025f, 12.8f, 0.75f, 0.73f, 0.66f);
 
         // Sparse trees outside the paved area establish scale without clutter.
         for (int i = -3; i <= 3; i++) {
