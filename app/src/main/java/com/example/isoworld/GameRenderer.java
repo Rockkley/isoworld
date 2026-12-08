@@ -154,7 +154,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " vec3 V=normalize(uEye-vWorldPos); float rim=pow(1.0-abs(dot(N,V)),3.0); " +
         " vec3 color=uColor.rgb*lighting; color+=vec3(0.035,0.045,0.055)*rim; " +
         " float distanceMask=clamp(dist/36.0,0.0,1.0); " +
-        " gl_FragColor=vec4(color*visibility,distanceMask); }";.a); }";
+        " gl_FragColor=vec4(color*visibility,distanceMask); }";
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         GLES20.glClearColor(0.72f, 0.82f, 0.88f, 1f);
@@ -218,32 +218,21 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         long now = System.nanoTime();
         float dt = Math.min(0.05f, (now - last) / 1e9f);
         last = now;
-
         float blend = Math.min(1f, dt * 8.5f);
         cameraYaw += wrap(targetCameraYaw - cameraYaw) * blend;
         heading += wrap(targetHeading - heading) * blend;
-
         if (move != 0) {
             float speed = 3.0f;
             int direction = faceCamera ? -move : move;
             float nextX = x + (float)Math.sin(heading) * speed * dt * direction;
             float nextZ = z + (float)Math.cos(heading) * speed * dt * direction;
-            if (!hitsBuilding(nextX, nextZ)) {
-                x = nextX;
-                z = nextZ;
-            }
+            if (!hitsBuilding(nextX, nextZ)) { x = nextX; z = nextZ; }
             walk += dt * 10f;
-        } else {
-            walk = 0f;
-        }
+        } else walk = 0f;
 
-        // Fixed 45-degree elevation + orthographic projection = isometric view.
-        float distance = 13.0f;
-        float elevation = 13.0f;
+        float distance = 13.0f, elevation = 13.0f;
         float cx = x - (float)Math.sin(cameraYaw) * distance;
         float cz = z - (float)Math.cos(cameraYaw) * distance;
-        // Shift the complete camera rig along screen-up so the player sits
-        // in the lower part of the lower screen half without changing the angle.
         float frameShift = 5.0f;
         float upX = (float)Math.sin(cameraYaw) * 0.689f * frameShift;
         float upY = 0.724f * frameShift;
@@ -253,13 +242,62 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
 
         updateExploredMemory();
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, sceneFbo);
+        GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight);
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+        GLES20.glClearColor(0.72f, 0.82f, 0.88f, 1f);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
-
         drawWorld();
-        drawSceneShadows();
         drawBuilding();
         drawTestBuildings();
         drawCharacter();
+
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+        GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight);
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        GLES20.glUseProgram(postProgram);
+        int postPos = GLES20.glGetAttribLocation(postProgram, "aPosition");
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, sceneTexture);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(postProgram, "uScene"), 0);
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(postProgram, "uTexel"),
+            1f / Math.max(1, surfaceWidth), 1f / Math.max(1, surfaceHeight));
+        GLES20.glEnableVertexAttribArray(postPos);
+        GLES20.glVertexAttribPointer(postPos, 2, GLES20.GL_FLOAT, false, 0, screenQuad);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+        GLES20.glDisableVertexAttribArray(postPos);
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+    }
+
+    private void createSceneTarget(int width, int height) {
+        surfaceWidth = Math.max(1, width);
+        surfaceHeight = Math.max(1, height);
+        int[] ids = new int[1];
+        if (sceneTexture != 0) GLES20.glDeleteTextures(1, new int[]{sceneTexture}, 0);
+        if (sceneDepth != 0) GLES20.glDeleteRenderbuffers(1, new int[]{sceneDepth}, 0);
+        if (sceneFbo != 0) GLES20.glDeleteFramebuffers(1, new int[]{sceneFbo}, 0);
+        GLES20.glGenTextures(1, ids, 0); sceneTexture = ids[0];
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, sceneTexture);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, surfaceWidth, surfaceHeight,
+            0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+        GLES20.glGenRenderbuffers(1, ids, 0); sceneDepth = ids[0];
+        GLES20.glBindRenderbuffer(GLES20.GL_RENDERBUFFER, sceneDepth);
+        GLES20.glRenderbufferStorage(GLES20.GL_RENDERBUFFER, GLES20.GL_DEPTH_COMPONENT16, surfaceWidth, surfaceHeight);
+        GLES20.glGenFramebuffers(1, ids, 0); sceneFbo = ids[0];
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, sceneFbo);
+        GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
+            GLES20.GL_TEXTURE_2D, sceneTexture, 0);
+        GLES20.glFramebufferRenderbuffer(GLES20.GL_FRAMEBUFFER, GLES20.GL_DEPTH_ATTACHMENT,
+            GLES20.GL_RENDERBUFFER, sceneDepth);
+        int status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+        if (status != GLES20.GL_FRAMEBUFFER_COMPLETE)
+            throw new RuntimeException("Scene framebuffer incomplete: " + status);
     }
 
     private boolean hitsBuilding(float px, float pz) {
