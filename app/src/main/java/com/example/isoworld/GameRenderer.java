@@ -90,7 +90,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " if(!slab(origin.y,d.y,mn.y,mx.y,n,f)) return false; " +
         " if(!slab(origin.z,d.z,mn.z,mx.z,n,f)) return false; " +
         " enterT=n; return f>0.0 && n<=f; } " +
-        "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.035))) && all(lessThanEqual(p,mx+vec3(0.035))); } " +
+        "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.32,0.18,0.32))) && all(lessThanEqual(p,mx+vec3(0.32,0.18,0.32))); } " +
         "float obstacleShade(vec3 p){ float shade=1.0; float t=0.0; " +
         " vec3 a=vec3(-2.45,0.0,-2.45), b=vec3(2.45,4.5,2.45); " +
         " if(!insideBox(p,a,b) && rayBox(uEye,p,a,b,t) && t<0.999) shade*=0.10; " +
@@ -283,7 +283,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         float centerZ = pz + dirZ * length * 0.5f;
         float rotation = (float)Math.toDegrees(Math.atan2(dirX, dirZ));
         Matrix.setIdentityM(model, 0);
-        Matrix.translateM(model, 0, centerX, -0.035f, centerZ);
+        Matrix.translateM(model, 0, centerX, 0.065f, centerZ);
         Matrix.rotateM(model, 0, rotation, 0f, 1f, 0f);
         Matrix.scaleM(model, 0, width * 1.12f, 0.018f, depth + length);
         GLES20.glEnable(GLES20.GL_BLEND);
