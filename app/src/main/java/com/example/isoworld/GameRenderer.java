@@ -110,18 +110,16 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " if(!slab(origin.z,d.z,mn.z,mx.z,n,f)) return false; " +
         " enterT=n; return f>0.0 && n<=f; } " +
         "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.012))) && all(lessThanEqual(p,mx+vec3(0.012))); } " +
-        "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.992; } " +
+        "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.965; } " +
         "float buildingOccluded(vec3 p){ float blocked=0.0; " +
         " vec2 right=vec2(uForward.y,-uForward.x); " +
         " for(int i=0;i<5;i++){ vec3 q=p; " +
-        " if(i==1) q.xz+=right*0.018; else if(i==2) q.xz-=right*0.018; " +
-        " else if(i==3) q.xz+=right*0.036; else if(i==4) q.xz-=right*0.036; " +
+        " if(i==1) q.xz+=right*0.055; else if(i==2) q.xz-=right*0.055; " +
+        " else if(i==3) q.xz+=right*0.11; else if(i==4) q.xz-=right*0.11; " +
         " bool hit=rayBlocked(q,vec3(-2.40,0.0,-2.40),vec3(2.40,4.31,2.40)); " +
         " hit=hit || rayBlocked(q,vec3(-12.00,0.0,-2.00),vec3(-8.00,4.28,2.00)); " +
         " hit=hit || rayBlocked(q,vec3(8.00,0.0,4.00),vec3(12.00,4.28,8.00)); " +
         " hit=hit || rayBlocked(q,vec3(-10.00,0.0,12.00),vec3(-6.00,4.28,16.00)); " +
-        " for(int j=0;j<6;j++){ float tx=(float(j<3?j-3:j-2))*4.8; " +
-        " hit=hit || rayBlocked(q,vec3(tx-0.82,0.0,4.88),vec3(tx+0.82,3.15,6.52)); } " +
         " if(hit) blocked+=0.2; } return blocked; } " +
         "float sunlightVisibility(vec3 p){ vec3 sun=normalize(uSunDirection); float blocked=0.0; " +
         " for(int i=0;i<4;i++){ vec3 d=sun; " +
@@ -135,7 +133,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " if(!insideBox(p,vec3(-10.00,0.0,12.00),vec3(-6.00,4.28,16.00))) hit=hit || rayBox(start,end,vec3(-10.00,0.0,12.00),vec3(-6.00,4.28,16.00),t); " +
         " for(int j=0;j<6;j++){ float tx=(float(j<3?j-3:j-2))*4.8; vec3 mn=vec3(tx-0.82,0.0,4.88); vec3 mx=vec3(tx+0.82,3.15,6.52); " +
         " if(!insideBox(p,mn,mx)) hit=hit || rayBox(start,end,mn,mx,t); } if(hit) blocked+=0.25; } " +
-        " return 1.0-0.62*blocked; } " +
+        " return 1.0-0.28*blocked; } " +
         "void main(){ if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
         " float side=dot(d,vec2(uShadowAxis.y,-uShadowAxis.x))/uShadowRadii.x; " +
         " float along=dot(d,uShadowAxis)/uShadowRadii.y; float radius=length(vec2(side,along)); " +
@@ -149,7 +147,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " live*=1.0-smoothstep(31.0,36.0,dist); " +
         " float visibility=live; visibility=mix(visibility,1.0,uPlayer); " +
         " float occlusion=buildingOccluded(vWorldPos); " +
-        " visibility*=1.0-smoothstep(0.0,0.42,occlusion); " +
+        " visibility*=1.0-smoothstep(0.38,0.82,occlusion); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
         " float sunVis=sunlightVisibility(vWorldPos); " +
         " float lighting=0.24+0.76*diffuse; lighting*=mix(0.42,1.0,sunVis); " +
@@ -159,7 +157,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " gl_FragColor=vec4(color*visibility,distanceMask); }";
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-        GLES20.glClearColor(0.72f, 0.82f, 0.88f, 1f);
+        GLES20.glClearColor(0.72f, 0.82f, 0.88f, 0f);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
         GLES20.glDisable(GLES20.GL_CULL_FACE);
 
@@ -250,6 +248,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glClearColor(0.72f, 0.82f, 0.88f, 1f);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         drawWorld();
+        drawSceneShadows();
         drawBuilding();
         drawTestBuildings();
         drawCharacter();
