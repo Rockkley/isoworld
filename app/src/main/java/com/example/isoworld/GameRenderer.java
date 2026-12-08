@@ -114,12 +114,14 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.012))) && all(lessThanEqual(p,mx+vec3(0.012))); } " +
         "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.965; } " +
         "float buildingOccluded(vec3 p){ vec2 right=vec2(uForward.y,-uForward.x); float blocked=0.0; " +
-        " for(int i=0;i<3;i++){ vec3 q=p; if(i==1) q.xz+=right*0.24; else if(i==2) q.xz-=right*0.24; " +
-        " bool hit=rayBlocked(q,vec3(-2.40,0.0,-2.40),vec3(2.40,4.31,2.40)); " +
-        " hit=hit || rayBlocked(q,vec3(-12.00,0.0,-2.00),vec3(-8.00,4.28,2.00)); " +
-        " hit=hit || rayBlocked(q,vec3(8.00,0.0,4.00),vec3(12.00,4.28,8.00)); " +
-        " hit=hit || rayBlocked(q,vec3(-10.00,0.0,12.00),vec3(-6.00,4.28,16.00)); " +
-        " if(hit) blocked+=0.3333; } return blocked; } " +
+        " for(int i=0;i<5;i++){ vec3 q=p; " +
+        " if(i==1) q.xz+=right*0.18; else if(i==2) q.xz-=right*0.18; " +
+        " else if(i==3) q.xz+=uForward*0.18; else if(i==4) q.xz-=uForward*0.18; " +
+        " bool hit=rayBlocked(q,vec3(-2.725,0.0,-2.725),vec3(2.725,4.36,2.725)); " +
+        " hit=hit || rayBlocked(q,vec3(-12.175,0.0,-2.175),vec3(-7.825,4.24,2.175)); " +
+        " hit=hit || rayBlocked(q,vec3(7.825,0.0,3.825),vec3(12.175,4.24,8.175)); " +
+        " hit=hit || rayBlocked(q,vec3(-10.175,0.0,11.825),vec3(-5.825,4.24,16.175)); " +
+        " if(hit) blocked+=0.2; } return blocked; } +
         "float sunlightVisibility(vec3 p){ return 1.0; } " +
         "void main(){ if(uBuilding>0.5 && vNormal.y>0.72 && vWorldPos.y>1.55) discard; " +
         " if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
@@ -135,7 +137,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " live*=1.0-smoothstep(30.0,38.0,dist); " +
         " float visibility=live; visibility=mix(visibility,1.0,uPlayer); " +
         " float occlusion=buildingOccluded(vWorldPos); " +
-        " visibility*=1.0-smoothstep(0.04,0.96,occlusion); " +
+        " visibility*=1.0-smoothstep(0.10,0.90,occlusion); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
         " float sunVis=1.0; " +
         " float lighting=0.24+0.76*diffuse; lighting*=mix(0.42,1.0,sunVis); " +
@@ -238,8 +240,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         drawWorld();
         drawSceneShadows();
+        drawingBuilding = true;
         drawBuilding();
         drawTestBuildings();
+        drawingBuilding = false;
         drawCharacter();
 
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
