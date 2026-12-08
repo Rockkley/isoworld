@@ -106,7 +106,13 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float buildingEnter=0.0; " +
         " bool buildingHit=rayBox(uEye,vWorldPos,uBuildingMin,uBuildingMax,buildingEnter); " +
         " float buildingVisibility=(buildingHit && buildingEnter<0.90)?0.055:1.0; " +
-        " float visibility=mix(0.055,1.0,cone)*buildingVisibility*treeShade(vWorldPos); " +
+        " float t=0.0; " +
+        " bool extraHit=rayBox(uEye,vWorldPos,vec3(-12.0,0.0,-2.0),vec3(-8.0,3.8,2.0),t) && t<0.90; " +
+        " extraHit=extraHit || (rayBox(uEye,vWorldPos,vec3(8.0,0.0,4.0),vec3(12.0,3.8,8.0),t) && t<0.90); " +
+        " extraHit=extraHit || (rayBox(uEye,vWorldPos,vec3(-10.0,0.0,12.0),vec3(-6.0,3.8,16.0),t) && t<0.90); " +
+        " float memory=texture2D(uMemory,(vWorldPos.xz+vec2(48.0))/96.0).r; " +
+        " float remembered=mix(0.055,0.22,memory); " +
+        " float visibility=mix(remembered,1.0,cone)*buildingVisibility*(extraHit?0.055:1.0)*treeShade(vWorldPos); " +
         " gl_FragColor=vec4(uColor.rgb*visibility,uColor.a); " +
         " }";
 
