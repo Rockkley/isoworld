@@ -93,7 +93,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " if(!slab(origin.y,d.y,mn.y,mx.y,n,f)) return false; " +
         " if(!slab(origin.z,d.z,mn.z,mx.z,n,f)) return false; " +
         " enterT=n; return f>0.0 && n<=f; } " +
-        "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.32,0.18,0.32))) && all(lessThanEqual(p,mx+vec3(0.32,0.18,0.32))); } " +
+        "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.045))) && all(lessThanEqual(p,mx+vec3(0.045))); } " +
         "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ if(insideBox(target,mn,mx)) return false; float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.999; } " +
         "float buildingOccluded(vec3 p){ float blocked=0.0; " +
         " for(int i=0;i<5;i++){ vec3 q=p; " +
@@ -107,7 +107,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float shade=mix(1.0,0.012,blocked); " +
         " for(int i=0;i<6;i++){ float tx=(float(i<3?i-3:i-2))*4.8; " +
         " vec3 tmn=vec3(tx-0.82,0.0,4.88); vec3 tmx=vec3(tx+0.82,3.15,6.52); " +
-        " if(!insideBox(p,tmn,tmx) && rayBox(uEye,p,tmn-vec3(0.24,0.12,0.24),tmx+vec3(0.24,0.12,0.24),blocked)){ " +
+        " float treeT=0.0; if(!insideBox(p,tmn,tmx) && rayBox(uEye,p,tmn-vec3(0.24,0.12,0.24),tmx+vec3(0.24,0.12,0.24),treeT)){ " +
         " float edge=max(max(tmn.x-p.x,p.x-tmx.x),max(tmn.z-p.z,p.z-tmx.z)); " +
         " float softness=1.0-smoothstep(0.0,0.24,max(edge,0.0)); " +
         " shade*=1.0-0.38*softness; } } return shade; } " +
