@@ -84,13 +84,17 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "attribute vec2 aPosition; varying vec2 vUv; void main(){ vUv=aPosition*0.5+0.5; gl_Position=vec4(aPosition,0.0,1.0); }";
     private static final String POST_FS =
         "precision mediump float; uniform sampler2D uScene; uniform vec2 uTexel; varying vec2 vUv; " +
-        "void main(){ vec4 c=texture2D(uScene,vUv); float blur=smoothstep(0.12,0.82,c.a); " +
-        "float r=blur*4.0; vec2 d=uTexel*r; vec3 sum=c.rgb*0.40; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x,0.0)).rgb*0.15; " +
-        "sum+=texture2D(uScene,vUv-vec2(d.x,0.0)).rgb*0.15; " +
-        "sum+=texture2D(uScene,vUv+vec2(0.0,d.y)).rgb*0.15; " +
-        "sum+=texture2D(uScene,vUv-vec2(0.0,d.y)).rgb*0.15; " +
-        "gl_FragColor=vec4(mix(c.rgb,sum,blur*0.85),1.0); }";
+        "void main(){ vec4 c=texture2D(uScene,vUv); float blur=smoothstep(0.20,0.64,c.a); " +
+        "float r=blur*8.0; vec2 d=uTexel*r; vec3 sum=c.rgb*0.20; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x,0.0)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv-vec2(d.x,0.0)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv+vec2(0.0,d.y)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv-vec2(0.0,d.y)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x,d.y)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x,-d.y)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv+vec2(-d.x,d.y)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv-vec2(d.x,d.y)).rgb*0.10; " +
+        "gl_FragColor=vec4(mix(c.rgb,sum,blur*0.92),1.0); }";
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
@@ -131,7 +135,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " live*=1.0-smoothstep(30.0,38.0,dist); " +
         " float visibility=live; visibility=mix(visibility,1.0,uPlayer); " +
         " float occluded=buildingOcclusion(vWorldPos); " +
-        " visibility*=mix(1.0,0.045,occluded*(1.0-uPlayer)); " +
+        " if(uBuilding<0.5) visibility*=mix(1.0,0.045,occluded*(1.0-uPlayer)); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
         " float sunVis=1.0; " +
         " float lighting=0.24+0.76*diffuse; lighting*=mix(0.42,1.0,sunVis); " +
