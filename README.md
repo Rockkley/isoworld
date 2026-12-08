@@ -1,18 +1,23 @@
 # IsoWorld
 
-Standalone Android OpenGL ES 2.0 isometric movement prototype.
+A standalone Android OpenGL ES 2.0 isometric movement prototype.
 
 ## Build APK
 
-GitHub Actions builds a debug APK on every push to `main` and manually via **Actions → Build Android APK → Run workflow**.
+GitHub Actions builds a debug APK on every push to `main` and can also be started manually from **Actions → Build Android APK → Run workflow**.
 
-Download `IsoWorld-debug-apk` from a successful workflow run's Artifacts section.
+After a successful run, download the `IsoWorld-debug-apk` artifact from the run page.
 
 ## Controls
 
-- Hold **ВПЕРЁД** / **НАЗАД** to move.
-- **◀ 45°** / **45° ▶** rotate camera and character by 45 degrees.
-- **НАЗАД К КАМЕРЕ** toggles facing-camera mode and inverted movement.
-- **180°** rotates camera and character by 180 degrees.
+- Hold **ВПЕРЁД** or **НАЗАД** to move.
+- **◀ 45°** and **45° ▶** rotate the camera and character by 45 degrees.
+- **ЛИЦОМ К КАМЕРЕ** toggles the facing-camera mode and reverses movement input.
+- **180°** rotates the camera and character by 180 degrees.
 
-Package: `com.example.isoworld`
+## Technical details
+
+- Package: `com.example.isoworld`
+- Min Android: 6.0 (API 23)
+- Target / compile SDK: 35
+- Java 17, Gradle 8.9, Android Gradle Plugin 8.7.3
