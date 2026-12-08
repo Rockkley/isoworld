@@ -94,18 +94,20 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " if(!slab(origin.z,d.z,mn.z,mx.z,n,f)) return false; " +
         " enterT=n; return f>0.0 && n<=f; } " +
         "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.32,0.18,0.32))) && all(lessThanEqual(p,mx+vec3(0.32,0.18,0.32))); } " +
-        "float obstacleShade(vec3 p){ float shade=1.0; float t=0.0; " +
-        " vec3 a=vec3(-2.45,0.0,-2.45), b=vec3(2.45,4.5,2.45); " +
-        " if(!insideBox(p,a,b) && rayBox(uEye,p,a,b,t) && t<0.999) { float occ=1.0-smoothstep(0.94,0.999,t); shade*=mix(1.0,0.10,occ); } " +
-        " vec3 a1=vec3(-12.0,0.0,-2.0), b1=vec3(-8.0,3.8,2.0); " +
-        " if(!insideBox(p,a1,b1) && rayBox(uEye,p,a1,b1,t) && t<0.999) { float occ=1.0-smoothstep(0.94,0.999,t); shade*=mix(1.0,0.10,occ); } " +
-        " vec3 a2=vec3(8.0,0.0,4.0), b2=vec3(12.0,3.8,8.0); " +
-        " if(!insideBox(p,a2,b2) && rayBox(uEye,p,a2,b2,t) && t<0.999) { float occ=1.0-smoothstep(0.94,0.999,t); shade*=mix(1.0,0.10,occ); } " +
-        " vec3 a3=vec3(-10.0,0.0,12.0), b3=vec3(-6.0,3.8,16.0); " +
-        " if(!insideBox(p,a3,b3) && rayBox(uEye,p,a3,b3,t) && t<0.999) { float occ=1.0-smoothstep(0.94,0.999,t); shade*=mix(1.0,0.10,occ); } " +
+        "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ if(insideBox(target,mn,mx)) return false; float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.999; } " +
+        "float buildingOccluded(vec3 p){ float blocked=0.0; " +
+        " for(int i=0;i<5;i++){ vec3 q=p; " +
+        " if(i==1) q.x+=0.20; else if(i==2) q.x-=0.20; else if(i==3) q.z+=0.20; else if(i==4) q.z-=0.20; " +
+        " bool hit=rayBlocked(q,vec3(-2.725,0.0,-2.725),vec3(2.725,4.40,2.725)); " +
+        " hit=hit || rayBlocked(q,vec3(-12.175,0.0,-2.175),vec3(-7.825,4.16,2.175)); " +
+        " hit=hit || rayBlocked(q,vec3(7.825,0.0,3.825),vec3(12.175,4.16,8.175)); " +
+        " hit=hit || rayBlocked(q,vec3(-10.175,0.0,11.825),vec3(-5.825,4.16,16.175)); " +
+        " if(hit) blocked+=0.2; } return blocked; } " +
+        "float obstacleShade(vec3 p){ float blocked=buildingOccluded(p); " +
+        " float shade=mix(1.0,0.012,blocked); " +
         " for(int i=0;i<6;i++){ float tx=(float(i<3?i-3:i-2))*4.8; " +
         " vec3 tmn=vec3(tx-0.82,0.0,4.88); vec3 tmx=vec3(tx+0.82,3.15,6.52); " +
-        " if(!insideBox(p,tmn,tmx) && rayBox(uEye,p,tmn-vec3(0.24,0.12,0.24),tmx+vec3(0.24,0.12,0.24),t) && t<0.999){ " +
+        " if(!insideBox(p,tmn,tmx) && rayBox(uEye,p,tmn-vec3(0.24,0.12,0.24),tmx+vec3(0.24,0.12,0.24),blocked)){ " +
         " float edge=max(max(tmn.x-p.x,p.x-tmx.x),max(tmn.z-p.z,p.z-tmx.z)); " +
         " float softness=1.0-smoothstep(0.0,0.24,max(edge,0.0)); " +
         " shade*=1.0-0.38*softness; } } return shade; } " +
