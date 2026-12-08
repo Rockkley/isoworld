@@ -10,6 +10,9 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.graphics.drawable.GradientDrawable;
 
 public class MainActivity extends Activity {
     private GameView game;
@@ -47,6 +50,38 @@ public class MainActivity extends Activity {
             dp(172), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL);
         rp.rightMargin = dp(12);
         root.addView(right, rp);
+        LinearLayout sunPanel = new LinearLayout(this);
+        sunPanel.setOrientation(LinearLayout.VERTICAL);
+        sunPanel.setGravity(Gravity.CENTER);
+        sunPanel.setPadding(dp(14), dp(7), dp(14), dp(7));
+        GradientDrawable panelBg = new GradientDrawable();
+        panelBg.setColor(0xCC17232D);
+        panelBg.setCornerRadius(dp(14));
+        sunPanel.setBackground(panelBg);
+        TextView sunLabel = new TextView(this);
+        sunLabel.setText("ПОЛОЖЕНИЕ СОЛНЦА");
+        sunLabel.setTextColor(Color.WHITE);
+        sunLabel.setTextSize(10);
+        sunLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        sunLabel.setGravity(Gravity.CENTER);
+        sunPanel.addView(sunLabel, new LinearLayout.LayoutParams(-1, dp(18)));
+        SeekBar sunSlider = new SeekBar(this);
+        sunSlider.setMax(359);
+        sunSlider.setProgress(225);
+        sunSlider.setContentDescription("Положение солнца");
+        sunSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                game.setSunAngle(value);
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        sunPanel.addView(sunSlider, new LinearLayout.LayoutParams(dp(220), dp(34)));
+        FrameLayout.LayoutParams sunLp = new FrameLayout.LayoutParams(
+            dp(260), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        sunLp.bottomMargin = dp(16);
+        root.addView(sunPanel, sunLp);
+
         setContentView(root);
     }
 
