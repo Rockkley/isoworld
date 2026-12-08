@@ -10,9 +10,9 @@ After a successful run, download the `IsoWorld-debug-apk` artifact from the run 
 
 ## Controls
 
-- Hold **ВПЕРЁД** or **НАЗАД** to move.
+- Hold **ВПЕРЁД** to move forward.
+- Tap **НАЗАД** to toggle facing the camera; movement input is inverted in this mode.
 - **◀ 45°** and **45° ▶** rotate the camera and character by 45 degrees.
-- **ЛИЦОМ К КАМЕРЕ** toggles the facing-camera mode and reverses movement input.
 - **180°** rotates the camera and character by 180 degrees.
 
 ## Technical details
