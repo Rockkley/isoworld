@@ -9,15 +9,33 @@ import java.nio.FloatBuffer;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
+/**
+ * 2.5D isometric renderer: real depth-tested geometry with an orthographic,
+ * fixed-elevation camera. Camera and character rotate in 45-degree steps.
+ */
 public class GameRenderer implements GLSurfaceView.Renderer {
     volatile int move = 0;
-    private float cameraYaw = 0f, heading = 0f;
-    private float targetCameraYaw = 0f, targetHeading = 0f;
-    private float x = 0f, z = 0f, walk = 0f;
+
+    private static final float PI = (float)Math.PI;
+    private static final float HALF_PI = PI * 0.5f;
+    private static final float BUILDING_HALF = 2.45f;
+    private static final float PLAYER_CLEARANCE = 0.62f;
+
+    private float cameraYaw = 0f;
+    private float heading = 0f;
+    private float targetCameraYaw = 0f;
+    private float targetHeading = 0f;
+    private float x = 0f;
+    private float z = -8.0f;
+    private float walk = 0f;
     private boolean faceCamera = false;
+
     private int program, posLoc, colorLoc, mvpLoc;
-    private final float[] projection = new float[16], view = new float[16];
-    private final float[] model = new float[16], vp = new float[16], mvp = new float[16];
+    private final float[] projection = new float[16];
+    private final float[] view = new float[16];
+    private final float[] model = new float[16];
+    private final float[] vp = new float[16];
+    private final float[] mvp = new float[16];
     private long last = 0;
     private FloatBuffer cube;
 
@@ -37,17 +55,22 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     };
 
     private static final String VS =
-        "uniform mat4 uMVP; attribute vec3 aPos; void main(){ gl_Position=uMVP*vec4(aPos,1.0); }";
+        "uniform mat4 uMVP; attribute vec3 aPos; " +
+        "void main(){ gl_Position=uMVP*vec4(aPos,1.0); }";
     private static final String FS =
-        "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }";
+        "precision mediump float; uniform vec4 uColor; " +
+        "void main(){ gl_FragColor=uColor; }";
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-        GLES20.glClearColor(0.57f, 0.77f, 0.91f, 1f);
+        GLES20.glClearColor(0.72f, 0.82f, 0.88f, 1f);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+        GLES20.glDisable(GLES20.GL_CULL_FACE);
+
         program = link(VS, FS);
         posLoc = GLES20.glGetAttribLocation(program, "aPos");
         colorLoc = GLES20.glGetUniformLocation(program, "uColor");
         mvpLoc = GLES20.glGetUniformLocation(program, "uMVP");
+
         cube = ByteBuffer.allocateDirect(CUBE.length * 4)
             .order(ByteOrder.nativeOrder()).asFloatBuffer();
         cube.put(CUBE).position(0);
@@ -56,8 +79,13 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
         GLES20.glViewport(0, 0, width, height);
-        float ratio = (float)width / (float)Math.max(1, height);
-        Matrix.perspectiveM(projection, 0, 42f, ratio, 0.1f, 100f);
+        float aspect = (float)width / (float)Math.max(1, height);
+        float halfHeight = 10.0f;
+        float halfWidth = halfHeight * aspect;
+        // Orthographic projection removes perspective convergence: the scene
+        // reads as an isometric game world rather than a full-perspective 3D scene.
+        Matrix.orthoM(projection, 0, -halfWidth, halfWidth,
+            -halfHeight, halfHeight, 0.1f, 100f);
     }
 
     @Override public void onDrawFrame(GL10 gl) {
@@ -65,52 +93,159 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         float dt = Math.min(0.05f, (now - last) / 1e9f);
         last = now;
 
-        float blend = Math.min(1f, dt * 9f);
+        float blend = Math.min(1f, dt * 8.5f);
         cameraYaw += wrap(targetCameraYaw - cameraYaw) * blend;
         heading += wrap(targetHeading - heading) * blend;
 
         if (move != 0) {
-            float speed = 3.1f;
+            float speed = 3.0f;
             int direction = faceCamera ? -move : move;
-            x += (float)Math.sin(heading) * speed * dt * direction;
-            z += (float)Math.cos(heading) * speed * dt * direction;
+            float nextX = x + (float)Math.sin(heading) * speed * dt * direction;
+            float nextZ = z + (float)Math.cos(heading) * speed * dt * direction;
+            if (!hitsBuilding(nextX, nextZ)) {
+                x = nextX;
+                z = nextZ;
+            }
             walk += dt * 10f;
         } else {
             walk = 0f;
         }
 
-        float distance = 8.2f, elevation = 5.8f;
+        // Fixed 45-degree elevation + orthographic projection = isometric view.
+        float distance = 13.0f;
+        float elevation = 13.0f;
         float cx = x - (float)Math.sin(cameraYaw) * distance;
         float cz = z - (float)Math.cos(cameraYaw) * distance;
-        Matrix.setLookAtM(view, 0, cx, elevation, cz, x, 0.7f, z, 0, 1, 0);
+        Matrix.setLookAtM(view, 0, cx, elevation, cz, x, 0.65f, z, 0, 1, 0);
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
+
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
 
-        drawBox(0, -0.22f, 0, 60f, 0.35f, 60f, 0.28f, 0.57f, 0.31f);
+        drawWorld();
+        drawBuilding();
+        drawCharacter();
+    }
 
-        for (int i = -5; i <= 5; i++) {
-            for (int j = -5; j <= 5; j++) {
-                if ((i * 7 + j * 3) % 4 == 0 && Math.abs(i) + Math.abs(j) > 2) {
-                    float tx = i * 3.2f + 1.2f, tz = j * 3.1f - 0.7f;
-                    drawBox(tx, 0.45f, tz, 0.34f, 1.4f, 0.34f, 0.39f, 0.24f, 0.14f);
-                    drawBox(tx, 1.45f, tz, 1.45f, 1.55f, 1.45f, 0.13f, 0.43f, 0.19f);
-                    drawBox(tx + 0.35f, 2.05f, tz + 0.1f, 0.95f, 0.95f, 0.95f, 0.18f, 0.53f, 0.22f);
-                }
+    private boolean hitsBuilding(float px, float pz) {
+        float limit = BUILDING_HALF + PLAYER_CLEARANCE;
+        return Math.abs(px) < limit && Math.abs(pz) < limit;
+    }
+
+    private void drawWorld() {
+        drawBox(0, -0.28f, 0, 100f, 0.45f, 100f, 0.34f, 0.58f, 0.37f);
+
+        // A paved square around the building makes all four approaches walkable.
+        drawBox(0, -0.015f, 0, 13.2f, 0.08f, 13.2f, 0.68f, 0.66f, 0.59f);
+        drawBox(0, 0.035f, 0, 12.5f, 0.025f, 12.5f, 0.75f, 0.73f, 0.66f);
+
+        // Light paving seams provide an isometric ground-plane reference.
+        for (int i = -6; i <= 6; i++) {
+            drawBox(i, 0.055f, 0, 0.025f, 0.012f, 12.4f, 0.62f, 0.60f, 0.54f);
+            drawBox(0, 0.056f, i, 12.4f, 0.012f, 0.025f, 0.62f, 0.60f, 0.54f);
+        }
+
+        // Sparse trees outside the paved area establish scale without clutter.
+        for (int i = -3; i <= 3; i++) {
+            if (i == 0) continue;
+            float tx = i * 4.8f;
+            drawBox(tx, 0.75f, 5.7f, 0.28f, 1.5f, 0.28f, 0.42f, 0.27f, 0.16f);
+            drawBox(tx, 1.85f, 5.7f, 1.45f, 1.65f, 1.45f, 0.17f, 0.48f, 0.22f);
+            drawBox(tx + 0.18f, 2.55f, 5.7f, 1.0f, 1.0f, 1.0f, 0.21f, 0.56f, 0.25f);
+        }
+    }
+
+    private void drawBuilding() {
+        // Four-sided compact building. Every facade has its own entrance and
+        // windows, so rotating around it visibly reveals all four sides.
+        drawBox(0, 0.12f, 0, 5.45f, 0.24f, 5.45f, 0.40f, 0.39f, 0.35f);
+        drawBox(0, 2.08f, 0, 4.8f, 3.85f, 4.8f, 0.78f, 0.68f, 0.53f);
+
+        // Corner pilasters.
+        for (int sx : new int[]{-1, 1}) {
+            for (int sz : new int[]{-1, 1}) {
+                drawBox(sx * 2.34f, 2.05f, sz * 2.34f,
+                    0.18f, 3.9f, 0.18f, 0.88f, 0.79f, 0.63f);
             }
         }
 
-        for (int i = -7; i <= 7; i++) {
-            drawBox(i * 0.8f, -0.025f, 0f, 0.72f, 0.035f, 0.72f, 0.66f, 0.65f, 0.55f);
-        }
+        // Flat roof and raised edge.
+        drawBox(0, 4.08f, 0, 5.15f, 0.28f, 5.15f, 0.34f, 0.36f, 0.38f);
+        drawBox(0, 4.26f, 0, 4.75f, 0.10f, 4.75f, 0.49f, 0.48f, 0.43f);
 
+        // Front and rear facades (faces toward -Z and +Z).
+        drawDoorFront(0, -2.435f, 0.95f, 0.70f, 1.9f, 0.30f, 0.19f, 0.13f);
+        drawDoorFront(0, 2.435f, 0.95f, 0.70f, 1.9f, 0.22f, 0.28f, 0.34f);
+        drawWindowFront(-1.25f, -2.445f, 2.55f);
+        drawWindowFront(1.25f, -2.445f, 2.55f);
+        drawWindowFront(-1.25f, 2.445f, 2.55f);
+        drawWindowFront(1.25f, 2.445f, 2.55f);
+
+        // Left and right facades (faces toward -X and +X).
+        drawDoorSide(-2.435f, 0, 0.95f, 0.70f, 1.9f, 0.27f, 0.20f, 0.14f);
+        drawDoorSide(2.435f, 0, 0.95f, 0.70f, 1.9f, 0.19f, 0.27f, 0.33f);
+        drawWindowSide(-2.445f, -1.25f, 2.55f);
+        drawWindowSide(-2.445f, 1.25f, 2.55f);
+        drawWindowSide(2.445f, -1.25f, 2.55f);
+        drawWindowSide(2.445f, 1.25f, 2.55f);
+
+        // A small sign above the front entrance helps identify the front side.
+        drawBox(0, 2.25f, -2.49f, 1.05f, 0.34f, 0.08f, 0.22f, 0.30f, 0.34f);
+        drawBox(0, 2.25f, 2.49f, 1.05f, 0.34f, 0.08f, 0.34f, 0.25f, 0.20f);
+    }
+
+    private void drawDoorFront(float px, float pz, float py, float sx, float sy,
+                               float r, float g, float b) {
+        drawBox(px, py, pz, sx, sy, 0.10f, r, g, b);
+        drawBox(px, py + sy * 0.5f + 0.08f, pz, sx + 0.18f, 0.12f, 0.16f,
+            0.88f, 0.78f, 0.62f);
+        drawBox(px + sx * 0.28f, py, pz - 0.07f, 0.07f, 0.07f, 0.04f,
+            0.88f, 0.72f, 0.30f);
+    }
+
+    private void drawDoorSide(float px, float pz, float py, float sz, float sy,
+                              float r, float g, float b) {
+        drawBox(px, py, pz, 0.10f, sy, sz, r, g, b);
+        drawBox(px, py + sy * 0.5f + 0.08f, pz, 0.16f, 0.12f, sz + 0.18f,
+            0.88f, 0.78f, 0.62f);
+        drawBox(px + 0.07f, py, pz + sz * 0.28f, 0.04f, 0.07f, 0.07f,
+            0.88f, 0.72f, 0.30f);
+    }
+
+    private void drawWindowFront(float px, float pz, float py) {
+        drawBox(px, py, pz, 0.88f, 0.92f, 0.10f, 0.91f, 0.84f, 0.69f);
+        drawBox(px, py, pz - 0.065f, 0.70f, 0.74f, 0.035f, 0.30f, 0.62f, 0.72f);
+        drawBox(px, py, pz - 0.09f, 0.045f, 0.74f, 0.025f, 0.88f, 0.84f, 0.70f);
+        drawBox(px, py, pz - 0.09f, 0.70f, 0.045f, 0.025f, 0.88f, 0.84f, 0.70f);
+    }
+
+    private void drawWindowSide(float px, float pz, float py) {
+        drawBox(px, py, pz, 0.10f, 0.92f, 0.88f, 0.91f, 0.84f, 0.69f);
+        drawBox(px - Math.signum(px) * 0.065f, py, pz, 0.035f, 0.74f, 0.70f,
+            0.30f, 0.62f, 0.72f);
+        drawBox(px - Math.signum(px) * 0.09f, py, pz, 0.025f, 0.74f, 0.045f,
+            0.88f, 0.84f, 0.70f);
+        drawBox(px - Math.signum(px) * 0.09f, py, pz, 0.025f, 0.045f, 0.70f,
+            0.88f, 0.84f, 0.70f);
+    }
+
+    private void drawCharacter() {
         float bob = move == 0 ? 0f : (float)Math.abs(Math.sin(walk)) * 0.07f;
-        drawRotBox(x, 0.93f + bob, z, 0.48f, 0.72f, 0.28f, heading, 0.18f, 0.39f, 0.78f);
-        drawRotBox(x, 1.55f + bob, z, 0.43f, 0.43f, 0.43f, heading, 0.91f, 0.72f, 0.52f);
-        float swing = move == 0 ? 0f : (float)Math.sin(walk) * 0.23f;
-        drawRotBox(x - 0.14f, 0.36f + bob, z + swing, 0.16f, 0.55f, 0.18f, heading, 0.16f, 0.20f, 0.28f);
-        drawRotBox(x + 0.14f, 0.36f + bob, z - swing, 0.16f, 0.55f, 0.18f, heading, 0.16f, 0.20f, 0.28f);
-        drawRotBox(x - 0.34f, 0.95f + bob, z, 0.15f, 0.63f, 0.16f, heading, 0.84f, 0.61f, 0.43f);
-        drawRotBox(x + 0.34f, 0.95f + bob, z, 0.15f, 0.63f, 0.16f, heading, 0.84f, 0.61f, 0.43f);
+        float swing = move == 0 ? 0f : (float)Math.sin(walk) * 0.20f;
+
+        // Compact, readable character proportions suited to the isometric view.
+        drawRotBox(x, 0.94f + bob, z, 0.48f, 0.72f, 0.30f,
+            heading, 0.18f, 0.39f, 0.78f);
+        drawRotBox(x, 1.55f + bob, z, 0.43f, 0.43f, 0.43f,
+            heading, 0.91f, 0.72f, 0.52f);
+
+        drawRotBox(x - 0.14f, 0.36f + bob, z + swing, 0.16f, 0.55f, 0.18f,
+            heading, 0.16f, 0.20f, 0.28f);
+        drawRotBox(x + 0.14f, 0.36f + bob, z - swing, 0.16f, 0.55f, 0.18f,
+            heading, 0.16f, 0.20f, 0.28f);
+        drawRotBox(x - 0.34f, 0.95f + bob, z, 0.15f, 0.63f, 0.16f,
+            heading, 0.84f, 0.61f, 0.43f);
+        drawRotBox(x + 0.34f, 0.95f + bob, z, 0.15f, 0.63f, 0.16f,
+            heading, 0.84f, 0.61f, 0.43f);
     }
 
     private void drawBox(float px, float py, float pz, float sx, float sy, float sz,
@@ -148,14 +283,12 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     void toggleFaceCamera() {
         faceCamera = !faceCamera;
-        targetHeading = faceCamera
-            ? targetCameraYaw + (float)Math.PI
-            : targetCameraYaw;
+        targetHeading = faceCamera ? targetCameraYaw + PI : targetCameraYaw;
     }
 
     private float wrap(float angle) {
-        while (angle > Math.PI) angle -= (float)(Math.PI * 2.0);
-        while (angle < -Math.PI) angle += (float)(Math.PI * 2.0);
+        while (angle > PI) angle -= PI * 2f;
+        while (angle < -PI) angle += PI * 2f;
         return angle;
     }
 
