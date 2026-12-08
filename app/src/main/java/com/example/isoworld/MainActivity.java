@@ -33,10 +33,9 @@ public class MainActivity extends Activity {
         right.setGravity(Gravity.CENTER);
 
         addButton(left, "ВПЕРЁД", () -> game.setMove(1), () -> game.setMove(0));
-        addButton(left, "НАЗАД", () -> game.setMove(-1), () -> game.setMove(0));
+        addButton(left, "НАЗАД", () -> game.toggleFaceCamera(), null);
         addButton(right, "◀ 45°", () -> game.turn(-1), null);
         addButton(right, "45° ▶", () -> game.turn(1), null);
-        addButton(right, "ЛИЦОМ К КАМЕРЕ", () -> game.toggleFaceCamera(), null);
         addButton(right, "180°", () -> game.turnAround(), null);
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
@@ -67,18 +66,21 @@ public class MainActivity extends Activity {
         box.addView(button, params);
 
         button.setOnTouchListener((v, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+            int action = event.getAction();
+            if (up == null) {
+                if (action == MotionEvent.ACTION_UP) down.run();
+                return true;
+            }
+            if (action == MotionEvent.ACTION_DOWN) {
                 down.run();
                 return true;
             }
-            if (event.getAction() == MotionEvent.ACTION_UP ||
-                event.getAction() == MotionEvent.ACTION_CANCEL) {
-                if (up != null) up.run();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                up.run();
                 return true;
             }
             return true;
         });
-        if (up == null) button.setOnClickListener(v -> down.run());
     }
 
     private int dp(float value) {
