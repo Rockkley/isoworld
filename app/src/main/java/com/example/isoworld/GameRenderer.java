@@ -166,7 +166,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         float elevation = 13.0f;
         float cx = x - (float)Math.sin(cameraYaw) * distance;
         float cz = z - (float)Math.cos(cameraYaw) * distance;
-        Matrix.setLookAtM(view, 0, cx, elevation, cz, x, 0.65f, z, 0, 1, 0);
+        // Shift the complete camera rig along screen-up so the player sits\n        // in the lower part of the lower screen half without changing the angle.\n        float frameShift = 5.0f;\n        float upX = (float)Math.sin(cameraYaw) * 0.689f * frameShift;\n        float upY = 0.724f * frameShift;\n        float upZ = (float)Math.cos(cameraYaw) * 0.689f * frameShift;\n        Matrix.setLookAtM(view, 0, cx + upX, elevation + upY, cz + upZ,\n            x + upX, 0.65f + upY, z + upZ, 0, 1, 0);
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
 
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
