@@ -94,7 +94,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " if(!slab(origin.z,d.z,mn.z,mx.z,n,f)) return false; " +
         " enterT=n; return f>0.0 && n<=f; } " +
         "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.045))) && all(lessThanEqual(p,mx+vec3(0.045))); } " +
-        "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ if(insideBox(target,mn,mx)) return false; float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.999; } " +
+        "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.985; } " +
         "float buildingOccluded(vec3 p){ float blocked=0.0; " +
         " for(int i=0;i<5;i++){ vec3 q=p; " +
         " if(i==1) q.x+=0.20; else if(i==2) q.x-=0.20; else if(i==3) q.z+=0.20; else if(i==4) q.z-=0.20; " +
