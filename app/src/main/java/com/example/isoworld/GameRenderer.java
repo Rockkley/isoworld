@@ -30,7 +30,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private float walk = 0f;
     private boolean faceCamera = false;
 
-    private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, shadowLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
+    private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, shadowLoc, shadowPolygonLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
     private boolean drawingShadow = false;
     private float shadowCenterX, shadowCenterZ, shadowAxisX, shadowAxisZ, shadowRadiusX, shadowRadiusZ;
     private boolean drawingPlayer = false;
@@ -81,7 +81,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; " +
-        "uniform float uShadow; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; " +
+        "uniform float uShadow; uniform float uShadowPolygon; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; " +
         "varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
         "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
         " if(abs(dir)<0.0001) return origin>=mn && origin<=mx; " +
@@ -112,7 +112,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "void main(){ if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
         " float side=dot(d,vec2(uShadowAxis.y,-uShadowAxis.x))/uShadowRadii.x; " +
         " float along=dot(d,uShadowAxis)/uShadowRadii.y; float radius=length(vec2(side,along)); " +
-        " float alpha=vShadowAlpha*uColor.a; " +
+        " float ellipseAlpha=(1.0-smoothstep(0.62,1.0,radius))*0.34; " +
+        " ellipseAlpha*=1.0-0.12*smoothstep(0.25,1.0,abs(along)); " +
+        " float alpha=mix(ellipseAlpha,vShadowAlpha*uColor.a,uShadowPolygon); " +
         " gl_FragColor=vec4(0.025,0.032,0.040,alpha); return; } " +
         " vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
         " float facing=dot(delta/max(dist,0.001),uForward); " +
@@ -157,6 +159,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         shadowRadiiLoc = GLES20.glGetUniformLocation(program, "uShadowRadii");
         normalLoc = GLES20.glGetAttribLocation(program, "aNormal");
         shadowAlphaLoc = GLES20.glGetAttribLocation(program, "aShadowAlpha");
+        shadowPolygonLoc = GLES20.glGetUniformLocation(program, "uShadowPolygon");
         int[] tex = new int[1];
         GLES20.glGenTextures(1, tex, 0);
         memoryTexture = tex[0];
@@ -371,7 +374,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform3f(eyeLoc,x,1.45f,z);
         GLES20.glUniform2f(forwardLoc,(float)Math.sin(heading),(float)Math.cos(heading));
         GLES20.glUniform4f(colorLoc,0.025f,0.032f,0.040f,1f);
-        GLES20.glUniform1f(shadowLoc,1f);GLES20.glUniform1i(memoryLoc,0);GLES20.glUniform1f(playerLoc,0f);
+        GLES20.glUniform1f(shadowLoc,1f);GLES20.glUniform1f(shadowPolygonLoc,1f);GLES20.glUniform1i(memoryLoc,0);GLES20.glUniform1f(playerLoc,0f);
         GLES20.glUniform2f(shadowCenterLoc,0f,0f);GLES20.glUniform2f(shadowAxisLoc,0f,1f);
         GLES20.glUniform2f(shadowRadiiLoc,1f,1f);
         float a=(float)Math.toRadians(sunAngle);
@@ -640,6 +643,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform1i(memoryLoc, 0);
         GLES20.glUniform1f(playerLoc, drawingPlayer ? 1f : 0f);
         GLES20.glUniform1f(shadowLoc, drawingShadow ? 1f : 0f);
+        GLES20.glUniform1f(shadowPolygonLoc, 0f);
         GLES20.glUniform2f(shadowCenterLoc, shadowCenterX, shadowCenterZ);
         GLES20.glUniform2f(shadowAxisLoc, shadowAxisX, shadowAxisZ);
         GLES20.glUniform2f(shadowRadiiLoc, Math.max(shadowRadiusX, 0.001f), Math.max(shadowRadiusZ, 0.001f));
