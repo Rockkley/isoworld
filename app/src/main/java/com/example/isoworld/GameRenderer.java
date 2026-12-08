@@ -59,7 +59,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "varying vec3 vWorldPos; " +
         "void main(){ vec4 world=uModel*vec4(aPos,1.0); vWorldPos=world.xyz; gl_Position=uMVP*vec4(aPos,1.0); }";
     private static final String FS =
-        "precision highp float; uniform vec4 uColor; " +
+        "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; " +
         "varying vec3 vWorldPos; " +
@@ -283,7 +283,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         // Keep the building itself visible as the solid occluder.
         // Tree occlusion is still tested per object. The view cone and building
         // self-occlusion are evaluated per fragment in the shader.
-        if (!hasClearLineOfSight(px, py, pz)) {
+        if (!hasClearTreeLineOfSight(px, py, pz)) {
             r *= 0.055f;
             g *= 0.055f;
             b *= 0.055f;
@@ -295,17 +295,13 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         draw(r, g, b);
     }
 
-    private boolean hasClearLineOfSight(float tx, float ty, float tz) {
+    private boolean hasClearTreeLineOfSight(float tx, float ty, float tz) {
         // Approximate the character's eye position, not the elevated camera.
         float ox = x, oy = 1.45f, oz = z;
         float dx = tx - ox, dy = ty - oy, dz = tz - oz;
 
-        if (rayHitsBox(ox, oy, oz, dx, dy, dz,
-                -BUILDING_HALF, 0f, -BUILDING_HALF,
-                BUILDING_HALF, 4.5f, BUILDING_HALF)) {
-            return false;
-        }
-
+        // The building is tested per fragment in the shader so its near
+        // facade stays visible while its far facade is correctly occluded.
         // Trees block sight, but a tree must not hide its own trunk/canopy.
         for (int i = -3; i <= 3; i++) {
             if (i == 0) continue;
