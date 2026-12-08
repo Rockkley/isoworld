@@ -14,7 +14,7 @@ public class GameView extends GLSurfaceView {
         setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
     }
 
-    public void setMove(int direction) { renderer.move = direction; }
+    public void setSunAngle(float degrees) { renderer.setSunAngle(degrees); }\n    public void setMove(int direction) { renderer.move = direction; }
     public void turn(int direction) { renderer.rotateBy(direction * (float)Math.PI / 4f); }
     public void turnAround() { renderer.rotateBy((float)Math.PI); }
     public void toggleFaceCamera() { renderer.toggleFaceCamera(); }
