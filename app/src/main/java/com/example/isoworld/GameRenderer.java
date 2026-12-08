@@ -208,7 +208,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private boolean hitsBuilding(float px, float pz) {
         float limit = BUILDING_HALF + PLAYER_CLEARANCE;
-        return Math.abs(px) < limit && Math.abs(pz) < limit;
+        if (Math.abs(px) < limit && Math.abs(pz) < limit) return true;\n        return Math.abs(px + 10.0f) < 2.6f && Math.abs(pz) < 2.6f\n            || Math.abs(px - 10.0f) < 2.6f && Math.abs(pz - 6.0f) < 2.6f\n            || Math.abs(px + 8.0f) < 2.6f && Math.abs(pz - 14.0f) < 2.6f;
     }
 
     private void drawWorld() {
@@ -369,21 +369,29 @@ public class GameRenderer implements GLSurfaceView.Renderer {
                                    float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
         float dx = tx - ox, dy = ty - oy, dz = tz - oz;
         float near = 0f, far = 1f;
-        float[] origins = {ox, oy, oz};
-        float[] dirs = {dx, dy, dz};
-        float[] mins = {minX, minY, minZ};
-        float[] maxs = {maxX, maxY, maxZ};
-        for (int i = 0; i < 3; i++) {
-            if (Math.abs(dirs[i]) < 0.0001f) {
-                if (origins[i] < mins[i] || origins[i] > maxs[i]) return false;
-            } else {
-                float a = (mins[i] - origins[i]) / dirs[i];
-                float b = (maxs[i] - origins[i]) / dirs[i];
-                if (a > b) { float q = a; a = b; b = q; }
-                near = Math.max(near, a);
-                far = Math.min(far, b);
-                if (near > far) return false;
-            }
+        if (Math.abs(dx) < 0.0001f) {
+            if (ox < minX || ox > maxX) return false;
+        } else {
+            float a = (minX - ox) / dx, b = (maxX - ox) / dx;
+            if (a > b) { float q = a; a = b; b = q; }
+            near = Math.max(near, a); far = Math.min(far, b);
+            if (near > far) return false;
+        }
+        if (Math.abs(dy) < 0.0001f) {
+            if (oy < minY || oy > maxY) return false;
+        } else {
+            float a = (minY - oy) / dy, b = (maxY - oy) / dy;
+            if (a > b) { float q = a; a = b; b = q; }
+            near = Math.max(near, a); far = Math.min(far, b);
+            if (near > far) return false;
+        }
+        if (Math.abs(dz) < 0.0001f) {
+            if (oz < minZ || oz > maxZ) return false;
+        } else {
+            float a = (minZ - oz) / dz, b = (maxZ - oz) / dz;
+            if (a > b) { float q = a; a = b; b = q; }
+            near = Math.max(near, a); far = Math.min(far, b);
+            if (near > far) return false;
         }
         return far > 0f && near < 0.995f;
     }
