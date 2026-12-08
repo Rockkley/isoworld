@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
         panelBg.setCornerRadius(dp(14));
         sunPanel.setBackground(panelBg);
         TextView sunLabel = new TextView(this);
-        sunLabel.setText("ПОЛОЖЕНИЕ СОЛНЦА");
+        sunLabel.setText("СОЛНЦЕ · 225°");
         sunLabel.setTextColor(Color.WHITE);
         sunLabel.setTextSize(10);
         sunLabel.setTypeface(Typeface.DEFAULT_BOLD);
@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
         sunSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
                 game.setSunAngle(value);
+                sunLabel.setText("СОЛНЦЕ · " + value + "°");
             }
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
