@@ -121,7 +121,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " hit=hit || rayBlocked(q,vec3(-12.175,0.0,-2.175),vec3(-7.825,4.24,2.175)); " +
         " hit=hit || rayBlocked(q,vec3(7.825,0.0,3.825),vec3(12.175,4.24,8.175)); " +
         " hit=hit || rayBlocked(q,vec3(-10.175,0.0,11.825),vec3(-5.825,4.24,16.175)); " +
-        " if(hit) blocked+=0.2; } return blocked; } +
+        " if(hit) blocked+=0.2; } return blocked; } " +
         "float sunlightVisibility(vec3 p){ return 1.0; } " +
         "void main(){ if(uBuilding>0.5 && vNormal.y>0.72 && vWorldPos.y>1.55) discard; " +
         " if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
