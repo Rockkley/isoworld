@@ -133,7 +133,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float facing=dot(delta/max(dist,0.001),uForward); " +
         " float live=smoothstep(-0.18,0.18,facing); " +
         " live*=1.0-smoothstep(30.0,38.0,dist); " +
-        " float visibility=live; visibility=mix(visibility,1.0,uPlayer); " +
+        " float visibility=live; visibility=mix(visibility,1.0,uPlayer); if(uBuilding>0.5) visibility=1.0; " +
         " float occluded=buildingOcclusion(vWorldPos); " +
         " if(uBuilding<0.5) visibility*=mix(1.0,0.045,occluded*(1.0-uPlayer)); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
