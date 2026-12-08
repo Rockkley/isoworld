@@ -30,7 +30,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private float walk = 0f;
     private boolean faceCamera = false;
 
-    private int program, posLoc, normalLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc;
+    private int program, posLoc, normalLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc;
+    private boolean drawingPlayer = false;
     private volatile float sunAngle = 225f;
     private static final int MEMORY_SIZE = 256;
     private static final float MEMORY_WORLD_SIZE = 96.0f;
@@ -76,7 +77,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "vNormal=normalize(mat3(uModel)*aNormal); gl_Position=uMVP*vec4(aPos,1.0); }";
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
-        "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; " +
+        "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; " +
         "varying vec3 vWorldPos; varying vec3 vNormal; " +
         "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
@@ -110,7 +111,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " memory=smoothstep(0.10,0.90,memory); " +
         " float remembered=0.13+0.10*memory; " +
         " float visibility=mix(0.018,remembered,memory); " +
-        " visibility=mix(visibility,1.0,live); " +
+        " visibility=mix(visibility,1.0,live); visibility=mix(visibility,1.0,uPlayer); " +
         " visibility*=obstacleShade(vWorldPos); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
         " float lighting=0.30+0.70*diffuse; " +
@@ -137,6 +138,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         buildingMaxLoc = GLES20.glGetUniformLocation(program, "uBuildingMax");
         memoryLoc = GLES20.glGetUniformLocation(program, "uMemory");
         sunDirectionLoc = GLES20.glGetUniformLocation(program, "uSunDirection");
+        playerLoc = GLES20.glGetUniformLocation(program, "uPlayer");
         normalLoc = GLES20.glGetAttribLocation(program, "aNormal");
         int[] tex = new int[1];
         GLES20.glGenTextures(1, tex, 0);
@@ -473,6 +475,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform3f(sunDirectionLoc,
             (float)Math.cos(angle) * 0.68f, 0.72f, (float)Math.sin(angle) * 0.68f);
         GLES20.glUniform1i(memoryLoc, 0);
+        GLES20.glUniform1f(playerLoc, drawingPlayer ? 1f : 0f);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, memoryTexture);
         GLES20.glEnableVertexAttribArray(posLoc);
