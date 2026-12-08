@@ -96,8 +96,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " for(int i=0;i<6;i++){ float tx=(float(i<3?i-3:i-2))*4.8; " +
         " vec3 tmn=vec3(tx-0.82,0.0,4.88); vec3 tmx=vec3(tx+0.82,3.15,6.52); " +
         " if(rayBox(uEye,p,tmn-vec3(0.24,0.12,0.24),tmx+vec3(0.24,0.12,0.24),t) && t<0.985){ " +
-        " float core=0.0; bool hard=rayBox(uEye,p,tmn,tmx,core) && core<0.985; " +
-        " shade*=hard?0.58:0.86; } } return shade; } " +
+        " float edge=max(max(tmn.x-p.x,p.x-tmx.x),max(tmn.z-p.z,p.z-tmx.z)); " +
+        " float softness=1.0-smoothstep(0.0,0.24,max(edge,0.0)); " +
+        " shade*=1.0-0.38*softness; } } return shade; } " +
         "void main(){ vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
         " float facing=dot(delta/max(dist,0.001),uForward); " +
         " float live=smoothstep(-0.10,0.10,facing); " +
@@ -349,9 +350,11 @@ public class GameRenderer implements GLSurfaceView.Renderer {
                 float wx = -half + (ix + 0.5f) * MEMORY_WORLD_SIZE / MEMORY_SIZE;
                 float dx = wx - x;
                 float dz = wz - z;
-                float forward = dx * fx + dz * fz;
-                if (forward < 0.0f || dx * dx + dz * dz > 32.0f * 32.0f) continue;
-                if (blockedByBuilding(x, z, wx, wz)) continue;
+                float dist2 = dx * dx + dz * dz;
+                if (dist2 > 34.0f * 34.0f) continue;
+                float facing = (dx * fx + dz * fz) / (float)Math.sqrt(Math.max(dist2, 0.0001f));
+                if (facing < 0.10f) continue;
+                if (blockedByBuilding(x, z, wx, wz) || blockedByTree(x, z, wx, wz)) continue;
                 explored[index] = (byte)255;
             }
         }
@@ -361,6 +364,16 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, memoryTexture);
         GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, MEMORY_SIZE, MEMORY_SIZE,
             GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, memoryBuffer);
+    }
+
+    private boolean blockedByTree(float ox, float oz, float tx, float tz) {
+        for (int i = -3; i <= 3; i++) {
+            if (i == 0) continue;
+            float treeX = i * 4.8f;
+            if (segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz,
+                treeX - 0.78f, 0.0f, 4.92f, treeX + 0.78f, 3.35f, 6.48f)) return true;
+        }
+        return false;
     }
 
     private boolean blockedByBuilding(float ox, float oz, float tx, float tz) {
