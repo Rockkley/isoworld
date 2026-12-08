@@ -97,6 +97,25 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; uniform float uBuilding; " +
         "uniform float uShadow; uniform float uShadowPolygon; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; " +
         "varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
+        "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
+        " if(abs(dir)<0.0001) return origin>=mn && origin<=mx; " +
+        " float a=(mn-origin)/dir; float b=(mx-origin)/dir; if(a>b){float q=a;a=b;b=q;} " +
+        " nearT=max(nearT,a); farT=min(farT,b); return nearT<=farT; } " +
+        "bool rayBox(vec3 origin,vec3 target,vec3 mn,vec3 mx,out float enterT){ " +
+        " vec3 d=target-origin; float n=0.0; float f=1.0; " +
+        " if(!slab(origin.x,d.x,mn.x,mx.x,n,f)) return false; " +
+        " if(!slab(origin.y,d.y,mn.y,mx.y,n,f)) return false; " +
+        " if(!slab(origin.z,d.z,mn.z,mx.z,n,f)) return false; " +
+        " enterT=n; return f>0.0 && n<=f; } " +
+        "float buildingOcclusion(vec3 p){ float t=1.0; float hit=0.0; " +
+        " bool h=rayBox(uEye,p,vec3(-2.725,0.0,-2.725),vec3(2.725,4.36,2.725),t); " +
+        " if(h && t<0.985) hit=1.0; " +
+        " h=rayBox(uEye,p,vec3(-12.175,0.0,-2.175),vec3(-7.825,4.24,2.175),t); " +
+        " if(h && t<0.985) hit=1.0; " +
+        " h=rayBox(uEye,p,vec3(7.825,0.0,3.825),vec3(12.175,4.24,8.175),t); " +
+        " if(h && t<0.985) hit=1.0; " +
+        " h=rayBox(uEye,p,vec3(-10.175,0.0,11.825),vec3(-5.825,4.24,16.175),t); " +
+        " if(h && t<0.985) hit=1.0; return hit; } " +
         "float sunlightVisibility(vec3 p){ return 1.0; } " +
         "void main(){ if(uBuilding>0.5 && vNormal.y>0.72 && vWorldPos.y>1.55) discard; " +
         " if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
@@ -111,6 +130,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float live=smoothstep(-0.18,0.18,facing); " +
         " live*=1.0-smoothstep(30.0,38.0,dist); " +
         " float visibility=live; visibility=mix(visibility,1.0,uPlayer); " +
+        " float occluded=buildingOcclusion(vWorldPos); " +
+        " visibility*=mix(1.0,0.045,occluded*(1.0-uPlayer)); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
         " float sunVis=1.0; " +
         " float lighting=0.24+0.76*diffuse; lighting*=mix(0.42,1.0,sunVis); " +
