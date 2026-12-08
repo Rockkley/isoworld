@@ -142,7 +142,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glGenTextures(1, tex, 0);
         memoryTexture = tex[0];
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, memoryTexture);
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
@@ -469,8 +469,16 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform3f(buildingMinLoc, -BUILDING_HALF, 0f, -BUILDING_HALF);
         GLES20.glUniform3f(buildingMaxLoc, BUILDING_HALF, 4.5f, BUILDING_HALF);
         GLES20.glUniform4f(colorLoc, r, g, b, 1f);
+        float angle = (float)Math.toRadians(sunAngle);
+        GLES20.glUniform3f(sunDirectionLoc,
+            (float)Math.cos(angle) * 0.68f, 0.72f, (float)Math.sin(angle) * 0.68f);
+        GLES20.glUniform1i(memoryLoc, 0);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, memoryTexture);
         GLES20.glEnableVertexAttribArray(posLoc);
         GLES20.glVertexAttribPointer(posLoc, 3, GLES20.GL_FLOAT, false, 0, cube);
+        GLES20.glEnableVertexAttribArray(normalLoc);
+        GLES20.glVertexAttribPointer(normalLoc, 3, GLES20.GL_FLOAT, false, 0, cubeNormals);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, CUBE.length / 3);
         GLES20.glDisableVertexAttribArray(posLoc);
         GLES20.glDisableVertexAttribArray(normalLoc);
