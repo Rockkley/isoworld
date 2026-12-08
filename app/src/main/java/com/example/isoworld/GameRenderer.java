@@ -423,6 +423,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     }
 
     private void drawCharacter() {
+        drawingPlayer = true;
         float bob = move == 0 ? 0f : (float)Math.abs(Math.sin(walk)) * 0.07f;
         float swing = move == 0 ? 0f : (float)Math.sin(walk) * 0.20f;
 
@@ -440,6 +441,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             heading, 0.84f, 0.61f, 0.43f);
         drawRotBox(x + 0.34f, 0.95f + bob, z, 0.15f, 0.63f, 0.16f,
             heading, 0.84f, 0.61f, 0.43f);
+        drawingPlayer = false;
     }
 
     private void drawBox(float px, float py, float pz, float sx, float sy, float sz,
