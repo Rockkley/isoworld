@@ -30,7 +30,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private float walk = 0f;
     private boolean faceCamera = false;
 
-    private int program, posLoc, normalLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, shadowLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
+    private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, shadowLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
     private boolean drawingShadow = false;
     private float shadowCenterX, shadowCenterZ, shadowAxisX, shadowAxisZ, shadowRadiusX, shadowRadiusZ;
     private boolean drawingPlayer = false;
@@ -74,15 +74,15 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private static final String VS =
         "uniform mat4 uMVP; uniform mat4 uModel; attribute vec3 aPos; attribute vec3 aNormal; " +
-        "varying vec3 vWorldPos; varying vec3 vNormal; " +
-        "void main(){ vec4 world=uModel*vec4(aPos,1.0); vWorldPos=world.xyz; " +
+        "attribute float aShadowAlpha; varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
+        "void main(){ vec4 world=uModel*vec4(aPos,1.0); vWorldPos=world.xyz; vShadowAlpha=aShadowAlpha; " +
         "vNormal=normalize(mat3(uModel)*aNormal); gl_Position=uMVP*vec4(aPos,1.0); }";
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; " +
         "uniform float uShadow; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; " +
-        "varying vec3 vWorldPos; varying vec3 vNormal; " +
+        "varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
         "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
         " if(abs(dir)<0.0001) return origin>=mn && origin<=mx; " +
         " float a=(mn-origin)/dir; float b=(mx-origin)/dir; if(a>b){float q=a;a=b;b=q;} " +
@@ -112,9 +112,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "void main(){ if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
         " float side=dot(d,vec2(uShadowAxis.y,-uShadowAxis.x))/uShadowRadii.x; " +
         " float along=dot(d,uShadowAxis)/uShadowRadii.y; float radius=length(vec2(side,along)); " +
-        " float alpha=(1.0-smoothstep(0.62,1.0,radius))*0.34; " +
-        " alpha*=1.0-0.12*smoothstep(0.25,1.0,abs(along)); " +
-        " gl_FragColor=vec4(0.035,0.045,0.052,alpha); return; } " +
+        " float alpha=vShadowAlpha*uColor.a; " +
+        " gl_FragColor=vec4(0.025,0.032,0.040,alpha); return; } " +
         " vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
         " float facing=dot(delta/max(dist,0.001),uForward); " +
         " float live=smoothstep(-0.10,0.10,facing); " +
@@ -157,6 +156,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         shadowAxisLoc = GLES20.glGetUniformLocation(program, "uShadowAxis");
         shadowRadiiLoc = GLES20.glGetUniformLocation(program, "uShadowRadii");
         normalLoc = GLES20.glGetAttribLocation(program, "aNormal");
+        shadowAlphaLoc = GLES20.glGetAttribLocation(program, "aShadowAlpha");
         int[] tex = new int[1];
         GLES20.glGenTextures(1, tex, 0);
         memoryTexture = tex[0];
@@ -278,15 +278,110 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         float dirZ = -(float)Math.sin(angle);
         float horizontal = 0.68f;
         float vertical = 0.72f;
-        drawShadow(0f, 0f, 5.15f, 5.15f, 4.5f, dirX, dirZ, horizontal, vertical);
-        drawShadow(-10f, 4f, 4.0f, 4.0f, 3.8f, dirX, dirZ, horizontal, vertical);
-        drawShadow(10f, 6f, 4.0f, 4.0f, 3.8f, dirX, dirZ, horizontal, vertical);
-        drawShadow(-8f, 14f, 4.0f, 4.0f, 3.8f, dirX, dirZ, horizontal, vertical);
+        drawBuildingShadow(0f, 0f, 2.725f, 2.725f, 4.40f, dirX, dirZ, horizontal, vertical);
+        drawBuildingShadow(-10f, 0f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
+        drawBuildingShadow(10f, 6f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
+        drawBuildingShadow(-8f, 14f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
         for (int i = -3; i <= 3; i++) {
             if (i == 0) continue;
             float tx = i * 4.8f;
             drawShadow(tx, 5.7f, 1.55f, 1.55f, 3.35f, dirX, dirZ, horizontal, vertical);
         }
+    }
+
+    private void drawBuildingShadow(float cx, float cz, float halfX, float halfZ, float height,
+                                    float dirX, float dirZ, float horizontal, float vertical) {
+        float len = height * horizontal / Math.max(vertical, 0.01f);
+        float mag = (float)Math.sqrt(dirX * dirX + dirZ * dirZ);
+        float ox = dirX / Math.max(mag, 0.001f) * len;
+        float oz = dirZ / Math.max(mag, 0.001f) * len;
+        float[][] p = {
+            {cx-halfX,cz-halfZ},{cx+halfX,cz-halfZ},{cx+halfX,cz+halfZ},{cx-halfX,cz+halfZ},
+            {cx-halfX+ox,cz-halfZ+oz},{cx+halfX+ox,cz-halfZ+oz},
+            {cx+halfX+ox,cz+halfZ+oz},{cx-halfX+ox,cz+halfZ+oz}
+        };
+        float[][] hull = convexHull(p);
+        if (hull.length < 3) return;
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        GLES20.glDepthMask(false);
+        drawingShadow = true;
+        drawShadowHull(hull, 1.30f, 0.025f);
+        drawShadowHull(hull, 1.20f, 0.035f);
+        drawShadowHull(hull, 1.11f, 0.045f);
+        drawShadowHull(hull, 1.045f, 0.055f);
+        drawShadowHull(hull, 1.0f, 0.065f);
+        drawingShadow = false;
+        GLES20.glDepthMask(true);
+        GLES20.glDisable(GLES20.GL_BLEND);
+    }
+
+    private float[][] convexHull(float[][] points) {
+        for (int i=1;i<points.length;i++) {
+            float[] v=points[i]; int j=i-1;
+            while(j>=0 && (points[j][0]>v[0] || (points[j][0]==v[0] && points[j][1]>v[1]))) {
+                points[j+1]=points[j]; j--;
+            }
+            points[j+1]=v;
+        }
+        float[][] h=new float[points.length*2][2]; int k=0;
+        for(int i=0;i<points.length;i++) {
+            while(k>=2 && cross(h[k-2],h[k-1],points[i])<=0f) k--;
+            h[k++]=points[i];
+        }
+        int lower=k;
+        for(int i=points.length-2;i>=0;i--) {
+            while(k>lower && cross(h[k-2],h[k-1],points[i])<=0f) k--;
+            h[k++]=points[i];
+        }
+        if(k>1) k--;
+        float[][] out=new float[k][2];
+        for(int i=0;i<k;i++) out[i]=h[i];
+        return out;
+    }
+
+    private float cross(float[] o,float[] a,float[] b) {
+        return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+    }
+
+    private void drawShadowHull(float[][] hull,float scale,float alpha) {
+        int n=hull.length; float cx=0f,cz=0f;
+        for(int i=0;i<n;i++){cx+=hull[i][0];cz+=hull[i][1];}
+        cx/=n; cz/=n;
+        float[] tri=new float[(n-2)*9], triN=new float[(n-2)*9], triA=new float[(n-2)*3];
+        int t=0;
+        for(int i=1;i<n-1;i++) {
+            int[] ids={0,i,i+1};
+            for(int id:ids) {
+                tri[t]=cx+(hull[id][0]-cx)*scale;
+                tri[t+1]=0.064f;
+                tri[t+2]=cz+(hull[id][1]-cz)*scale;
+                triN[t]=0f;triN[t+1]=1f;triN[t+2]=0f;
+                triA[t/3]=alpha; t+=3;
+            }
+        }
+        FloatBuffer vb=ByteBuffer.allocateDirect(tri.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        FloatBuffer nb=ByteBuffer.allocateDirect(triN.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        FloatBuffer ab=ByteBuffer.allocateDirect(triA.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        vb.put(tri).position(0);nb.put(triN).position(0);ab.put(triA).position(0);
+        Matrix.setIdentityM(model,0);Matrix.multiplyMM(mvp,0,vp,0,model,0);
+        GLES20.glUseProgram(program);
+        GLES20.glUniformMatrix4fv(mvpLoc,1,false,mvp,0);
+        GLES20.glUniformMatrix4fv(modelLoc,1,false,model,0);
+        GLES20.glUniform3f(eyeLoc,x,1.45f,z);
+        GLES20.glUniform2f(forwardLoc,(float)Math.sin(heading),(float)Math.cos(heading));
+        GLES20.glUniform4f(colorLoc,0.025f,0.032f,0.040f,1f);
+        GLES20.glUniform1f(shadowLoc,1f);GLES20.glUniform1i(memoryLoc,0);GLES20.glUniform1f(playerLoc,0f);
+        GLES20.glUniform2f(shadowCenterLoc,0f,0f);GLES20.glUniform2f(shadowAxisLoc,0f,1f);
+        GLES20.glUniform2f(shadowRadiiLoc,1f,1f);
+        float a=(float)Math.toRadians(sunAngle);
+        GLES20.glUniform3f(sunDirectionLoc,(float)Math.cos(a)*0.68f,0.72f,(float)Math.sin(a)*0.68f);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,memoryTexture);
+        GLES20.glEnableVertexAttribArray(posLoc);GLES20.glVertexAttribPointer(posLoc,3,GLES20.GL_FLOAT,false,0,vb);
+        GLES20.glEnableVertexAttribArray(normalLoc);GLES20.glVertexAttribPointer(normalLoc,3,GLES20.GL_FLOAT,false,0,nb);
+        GLES20.glEnableVertexAttribArray(shadowAlphaLoc);GLES20.glVertexAttribPointer(shadowAlphaLoc,1,GLES20.GL_FLOAT,false,0,ab);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,tri.length/3);
+        GLES20.glDisableVertexAttribArray(shadowAlphaLoc);GLES20.glDisableVertexAttribArray(posLoc);GLES20.glDisableVertexAttribArray(normalLoc);
     }
 
     private void drawShadow(float px, float pz, float width, float depth, float height,
