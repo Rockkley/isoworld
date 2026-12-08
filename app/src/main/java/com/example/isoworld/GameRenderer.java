@@ -30,7 +30,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private float walk = 0f;
     private boolean faceCamera = false;
 
-    private int program, posLoc, colorLoc, mvpLoc;
+    private int program, posLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc;
     private final float[] projection = new float[16];
     private final float[] view = new float[16];
     private final float[] model = new float[16];
@@ -55,11 +55,30 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     };
 
     private static final String VS =
-        "uniform mat4 uMVP; attribute vec3 aPos; " +
-        "void main(){ gl_Position=uMVP*vec4(aPos,1.0); }";
+        "uniform mat4 uMVP; uniform mat4 uModel; attribute vec3 aPos; " +
+        "varying vec3 vWorldPos; " +
+        "void main(){ vec4 world=uModel*vec4(aPos,1.0); vWorldPos=world.xyz; gl_Position=uMVP*vec4(aPos,1.0); }";
     private static final String FS =
-        "precision mediump float; uniform vec4 uColor; " +
-        "void main(){ gl_FragColor=uColor; }";
+        "precision highp float; uniform vec4 uColor; " +
+        "uniform vec3 uEye; uniform vec2 uForward; " +
+        "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; " +
+        "varying vec3 vWorldPos; " +
+        "bool blockedByBuilding(vec3 origin, vec3 target) { " +
+        " vec3 ray=target-origin; vec3 inv=1.0/ray; " +
+        " vec3 t0=(uBuildingMin-origin)*inv; vec3 t1=(uBuildingMax-origin)*inv; " +
+        " vec3 lo=min(t0,t1); vec3 hi=max(t0,t1); " +
+        " float nearT=max(max(lo.x,lo.y),lo.z); " +
+        " float farT=min(min(hi.x,hi.y),hi.z); " +
+        " return farT>=max(nearT,0.0) && nearT<0.995 && farT>0.0; " +
+        "} " +
+        "void main(){ " +
+        " vec2 delta=vWorldPos.xz-uEye.xz; " +
+        " float forwardDistance=dot(delta,uForward); " +
+        " float cone=smoothstep(-0.5,0.0,forwardDistance); " +
+        " float blocked=blockedByBuilding(uEye,vWorldPos)?0.055:1.0; " +
+        " float visibility=mix(0.055,1.0,cone)*blocked; " +
+        " gl_FragColor=vec4(uColor.rgb*visibility,uColor.a); " +
+        " }";
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         GLES20.glClearColor(0.72f, 0.82f, 0.88f, 1f);
@@ -70,6 +89,11 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         posLoc = GLES20.glGetAttribLocation(program, "aPos");
         colorLoc = GLES20.glGetUniformLocation(program, "uColor");
         mvpLoc = GLES20.glGetUniformLocation(program, "uMVP");
+        modelLoc = GLES20.glGetUniformLocation(program, "uModel");
+        eyeLoc = GLES20.glGetUniformLocation(program, "uEye");
+        forwardLoc = GLES20.glGetUniformLocation(program, "uForward");
+        buildingMinLoc = GLES20.glGetUniformLocation(program, "uBuildingMin");
+        buildingMaxLoc = GLES20.glGetUniformLocation(program, "uBuildingMax");
 
         cube = ByteBuffer.allocateDirect(CUBE.length * 4)
             .order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -257,13 +281,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private void drawBox(float px, float py, float pz, float sx, float sy, float sz,
                          float r, float g, float b) {
         // Keep the building itself visible as the solid occluder.
-        boolean buildingGeometry = Math.abs(px) <= 2.8f &&
-            Math.abs(pz) <= 2.8f && py >= 0f && py <= 4.6f;
-
-        boolean visible = buildingGeometry || canCharacterSee(px, py, pz);
-        if (!visible) {
-            // Unseen geometry remains in the world, but is rendered very dark.
-            // Depth testing still lets nearer visible geometry cover it.
+        // Tree occlusion is still tested per object. The view cone and building
+        // self-occlusion are evaluated per fragment in the shader.
+        if (!hasClearLineOfSight(px, py, pz)) {
             r *= 0.055f;
             g *= 0.055f;
             b *= 0.055f;
@@ -273,24 +293,6 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         Matrix.translateM(model, 0, px, py, pz);
         Matrix.scaleM(model, 0, sx, sy, sz);
         draw(r, g, b);
-    }
-
-    private boolean canCharacterSee(float tx, float ty, float tz) {
-        float dx = tx - x;
-        float dz = tz - z;
-        float distanceSq = dx * dx + dz * dz;
-
-        // The character has a forward 180-degree field of view.
-        // Anything in the rear hemisphere is unseen, regardless of camera angle.
-        if (distanceSq > 0.0001f) {
-            float invDistance = 1f / (float)Math.sqrt(distanceSq);
-            float forwardX = (float)Math.sin(heading);
-            float forwardZ = (float)Math.cos(heading);
-            float forwardDot = (dx * forwardX + dz * forwardZ) * invDistance;
-            if (forwardDot <= 0.02f) return false;
-        }
-
-        return hasClearLineOfSight(tx, ty, tz);
     }
 
     private boolean hasClearLineOfSight(float tx, float ty, float tz) {
@@ -366,6 +368,11 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         Matrix.multiplyMM(mvp, 0, vp, 0, model, 0);
         GLES20.glUseProgram(program);
         GLES20.glUniformMatrix4fv(mvpLoc, 1, false, mvp, 0);
+        GLES20.glUniformMatrix4fv(modelLoc, 1, false, model, 0);
+        GLES20.glUniform3f(eyeLoc, x, 1.45f, z);
+        GLES20.glUniform2f(forwardLoc, (float)Math.sin(heading), (float)Math.cos(heading));
+        GLES20.glUniform3f(buildingMinLoc, -BUILDING_HALF, 0f, -BUILDING_HALF);
+        GLES20.glUniform3f(buildingMaxLoc, BUILDING_HALF, 4.5f, BUILDING_HALF);
         GLES20.glUniform4f(colorLoc, r, g, b, 1f);
         GLES20.glEnableVertexAttribArray(posLoc);
         GLES20.glVertexAttribPointer(posLoc, 3, GLES20.GL_FLOAT, false, 0, cube);
