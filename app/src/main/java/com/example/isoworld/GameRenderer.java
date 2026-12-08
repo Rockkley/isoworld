@@ -30,7 +30,11 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private float walk = 0f;
     private boolean faceCamera = false;
 
-    private int program, posLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture;\n    private static final int MEMORY_SIZE = 256;\n    private static final float MEMORY_WORLD_SIZE = 96.0f;\n    private final byte[] explored = new byte[MEMORY_SIZE * MEMORY_SIZE];\n    private ByteBuffer memoryBuffer;
+    private int program, posLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture;
+    private static final int MEMORY_SIZE = 256;
+    private static final float MEMORY_WORLD_SIZE = 96.0f;
+    private final byte[] explored = new byte[MEMORY_SIZE * MEMORY_SIZE];
+    private ByteBuffer memoryBuffer;
     private final float[] projection = new float[16];
     private final float[] view = new float[16];
     private final float[] model = new float[16];
@@ -119,7 +123,18 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         eyeLoc = GLES20.glGetUniformLocation(program, "uEye");
         forwardLoc = GLES20.glGetUniformLocation(program, "uForward");
         buildingMinLoc = GLES20.glGetUniformLocation(program, "uBuildingMin");
-        buildingMaxLoc = GLES20.glGetUniformLocation(program, "uBuildingMax");\n        memoryLoc = GLES20.glGetUniformLocation(program, "uMemory");\n        int[] tex = new int[1];\n        GLES20.glGenTextures(1, tex, 0);\n        memoryTexture = tex[0];\n        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, memoryTexture);\n        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST);\n        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST);\n        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);\n        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);\n        memoryBuffer = ByteBuffer.allocateDirect(MEMORY_SIZE * MEMORY_SIZE).order(ByteOrder.nativeOrder());\n        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE, MEMORY_SIZE, MEMORY_SIZE, 0, GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, memoryBuffer);
+        buildingMaxLoc = GLES20.glGetUniformLocation(program, "uBuildingMax");
+        memoryLoc = GLES20.glGetUniformLocation(program, "uMemory");
+        int[] tex = new int[1];
+        GLES20.glGenTextures(1, tex, 0);
+        memoryTexture = tex[0];
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, memoryTexture);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        memoryBuffer = ByteBuffer.allocateDirect(MEMORY_SIZE * MEMORY_SIZE).order(ByteOrder.nativeOrder());
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_LUMINANCE, MEMORY_SIZE, MEMORY_SIZE, 0, GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, memoryBuffer);
 
         cube = ByteBuffer.allocateDirect(CUBE.length * 4)
             .order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -166,13 +181,22 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         float elevation = 13.0f;
         float cx = x - (float)Math.sin(cameraYaw) * distance;
         float cz = z - (float)Math.cos(cameraYaw) * distance;
-        // Shift the complete camera rig along screen-up so the player sits\n        // in the lower part of the lower screen half without changing the angle.\n        float frameShift = 5.0f;\n        float upX = (float)Math.sin(cameraYaw) * 0.689f * frameShift;\n        float upY = 0.724f * frameShift;\n        float upZ = (float)Math.cos(cameraYaw) * 0.689f * frameShift;\n        Matrix.setLookAtM(view, 0, cx + upX, elevation + upY, cz + upZ,\n            x + upX, 0.65f + upY, z + upZ, 0, 1, 0);
+        // Shift the complete camera rig along screen-up so the player sits
+        // in the lower part of the lower screen half without changing the angle.
+        float frameShift = 5.0f;
+        float upX = (float)Math.sin(cameraYaw) * 0.689f * frameShift;
+        float upY = 0.724f * frameShift;
+        float upZ = (float)Math.cos(cameraYaw) * 0.689f * frameShift;
+        Matrix.setLookAtM(view, 0, cx + upX, elevation + upY, cz + upZ,
+            x + upX, 0.65f + upY, z + upZ, 0, 1, 0);
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
 
+        updateExploredMemory();
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
 
         drawWorld();
         drawBuilding();
+        drawTestBuildings();
         drawCharacter();
     }
 
@@ -284,7 +308,81 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             0.88f, 0.84f, 0.70f);
     }
 
-    private void drawTestBuildings() {\n        drawTestBuilding(-10.0f, 0.0f, 4.0f, 3.8f, 0.48f, 0.57f, 0.66f);\n        drawTestBuilding(10.0f, 6.0f, 4.0f, 3.8f, 0.68f, 0.48f, 0.37f);\n        drawTestBuilding(-8.0f, 14.0f, 4.0f, 3.8f, 0.62f, 0.62f, 0.48f);\n    }\n\n    private void drawTestBuilding(float px, float pz, float sx, float height, float r, float g, float b) {\n        drawBox(px, height * 0.5f, pz, sx, height, sx, r, g, b);\n        drawBox(px, height + 0.12f, pz, sx + 0.35f, 0.24f, sx + 0.35f,\n            r * 0.62f, g * 0.62f, b * 0.62f);\n        drawBox(px, 1.45f, pz - sx * 0.501f, 0.95f, 1.25f, 0.08f, 0.22f, 0.48f, 0.58f);\n        drawBox(px - 1.25f, 1.45f, pz - sx * 0.501f, 0.75f, 0.9f, 0.08f, 0.78f, 0.84f, 0.76f);\n        drawBox(px + 1.25f, 1.45f, pz - sx * 0.501f, 0.75f, 0.9f, 0.08f, 0.78f, 0.84f, 0.76f);\n    }\n\n    private void updateExploredMemory() {\n        // Remember only ground cells inside the forward 180-degree view cone.\n        // The mask persists between frames, so previously seen geometry remains\n        // as a dim silhouette after it leaves the live visibility cone.\n        float fx = (float)Math.sin(heading);\n        float fz = (float)Math.cos(heading);\n        float half = MEMORY_WORLD_SIZE * 0.5f;\n        for (int iz = 0; iz < MEMORY_SIZE; iz++) {\n            float wz = -half + (iz + 0.5f) * MEMORY_WORLD_SIZE / MEMORY_SIZE;\n            for (int ix = 0; ix < MEMORY_SIZE; ix++) {\n                int index = iz * MEMORY_SIZE + ix;\n                if (explored[index] != 0) continue;\n                float wx = -half + (ix + 0.5f) * MEMORY_WORLD_SIZE / MEMORY_SIZE;\n                float dx = wx - x;\n                float dz = wz - z;\n                float forward = dx * fx + dz * fz;\n                if (forward < 0.0f || dx * dx + dz * dz > 32.0f * 32.0f) continue;\n                if (blockedByBuilding(x, z, wx, wz)) continue;\n                explored[index] = (byte)255;\n            }\n        }\n        memoryBuffer.clear();\n        memoryBuffer.put(explored).position(0);\n        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);\n        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, memoryTexture);\n        GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, MEMORY_SIZE, MEMORY_SIZE,\n            GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, memoryBuffer);\n    }\n\n    private boolean blockedByBuilding(float ox, float oz, float tx, float tz) {\n        return segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -BUILDING_HALF, 0f, -BUILDING_HALF, BUILDING_HALF, 4.5f, BUILDING_HALF)\n            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -12f, 0f, -2f, -8f, 3.8f, 2f)\n            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, 8f, 0f, 4f, 12f, 3.8f, 8f)\n            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -10f, 0f, 12f, -6f, 3.8f, 16f);\n    }\n\n    private boolean segmentHitsBox(float ox, float oy, float oz, float tx, float ty, float tz,\n                                   float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {\n        float dx = tx - ox, dy = ty - oy, dz = tz - oz;\n        float near = 0f, far = 1f;\n        float[] origins = {ox, oy, oz};\n        float[] dirs = {dx, dy, dz};\n        float[] mins = {minX, minY, minZ};\n        float[] maxs = {maxX, maxY, maxZ};\n        for (int i = 0; i < 3; i++) {\n            if (Math.abs(dirs[i]) < 0.0001f) {\n                if (origins[i] < mins[i] || origins[i] > maxs[i]) return false;\n            } else {\n                float a = (mins[i] - origins[i]) / dirs[i];\n                float b = (maxs[i] - origins[i]) / dirs[i];\n                if (a > b) { float q = a; a = b; b = q; }\n                near = Math.max(near, a);\n                far = Math.min(far, b);\n                if (near > far) return false;\n            }\n        }\n        return far > 0f && near < 0.995f;\n    }\n\n    private void drawCharacter() {
+    private void drawTestBuildings() {
+        drawTestBuilding(-10.0f, 0.0f, 4.0f, 3.8f, 0.48f, 0.57f, 0.66f);
+        drawTestBuilding(10.0f, 6.0f, 4.0f, 3.8f, 0.68f, 0.48f, 0.37f);
+        drawTestBuilding(-8.0f, 14.0f, 4.0f, 3.8f, 0.62f, 0.62f, 0.48f);
+    }
+
+    private void drawTestBuilding(float px, float pz, float sx, float height, float r, float g, float b) {
+        drawBox(px, height * 0.5f, pz, sx, height, sx, r, g, b);
+        drawBox(px, height + 0.12f, pz, sx + 0.35f, 0.24f, sx + 0.35f,
+            r * 0.62f, g * 0.62f, b * 0.62f);
+        drawBox(px, 1.45f, pz - sx * 0.501f, 0.95f, 1.25f, 0.08f, 0.22f, 0.48f, 0.58f);
+        drawBox(px - 1.25f, 1.45f, pz - sx * 0.501f, 0.75f, 0.9f, 0.08f, 0.78f, 0.84f, 0.76f);
+        drawBox(px + 1.25f, 1.45f, pz - sx * 0.501f, 0.75f, 0.9f, 0.08f, 0.78f, 0.84f, 0.76f);
+    }
+
+    private void updateExploredMemory() {
+        // Remember only ground cells inside the forward 180-degree view cone.
+        // The mask persists between frames, so previously seen geometry remains
+        // as a dim silhouette after it leaves the live visibility cone.
+        float fx = (float)Math.sin(heading);
+        float fz = (float)Math.cos(heading);
+        float half = MEMORY_WORLD_SIZE * 0.5f;
+        for (int iz = 0; iz < MEMORY_SIZE; iz++) {
+            float wz = -half + (iz + 0.5f) * MEMORY_WORLD_SIZE / MEMORY_SIZE;
+            for (int ix = 0; ix < MEMORY_SIZE; ix++) {
+                int index = iz * MEMORY_SIZE + ix;
+                if (explored[index] != 0) continue;
+                float wx = -half + (ix + 0.5f) * MEMORY_WORLD_SIZE / MEMORY_SIZE;
+                float dx = wx - x;
+                float dz = wz - z;
+                float forward = dx * fx + dz * fz;
+                if (forward < 0.0f || dx * dx + dz * dz > 32.0f * 32.0f) continue;
+                if (blockedByBuilding(x, z, wx, wz)) continue;
+                explored[index] = (byte)255;
+            }
+        }
+        memoryBuffer.clear();
+        memoryBuffer.put(explored).position(0);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, memoryTexture);
+        GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, MEMORY_SIZE, MEMORY_SIZE,
+            GLES20.GL_LUMINANCE, GLES20.GL_UNSIGNED_BYTE, memoryBuffer);
+    }
+
+    private boolean blockedByBuilding(float ox, float oz, float tx, float tz) {
+        return segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -BUILDING_HALF, 0f, -BUILDING_HALF, BUILDING_HALF, 4.5f, BUILDING_HALF)
+            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -12f, 0f, -2f, -8f, 3.8f, 2f)
+            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, 8f, 0f, 4f, 12f, 3.8f, 8f)
+            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -10f, 0f, 12f, -6f, 3.8f, 16f);
+    }
+
+    private boolean segmentHitsBox(float ox, float oy, float oz, float tx, float ty, float tz,
+                                   float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
+        float dx = tx - ox, dy = ty - oy, dz = tz - oz;
+        float near = 0f, far = 1f;
+        float[] origins = {ox, oy, oz};
+        float[] dirs = {dx, dy, dz};
+        float[] mins = {minX, minY, minZ};
+        float[] maxs = {maxX, maxY, maxZ};
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(dirs[i]) < 0.0001f) {
+                if (origins[i] < mins[i] || origins[i] > maxs[i]) return false;
+            } else {
+                float a = (mins[i] - origins[i]) / dirs[i];
+                float b = (maxs[i] - origins[i]) / dirs[i];
+                if (a > b) { float q = a; a = b; b = q; }
+                near = Math.max(near, a);
+                far = Math.min(far, b);
+                if (near > far) return false;
+            }
+        }
+        return far > 0f && near < 0.995f;
+    }
+
+    private void drawCharacter() {
         float bob = move == 0 ? 0f : (float)Math.abs(Math.sin(walk)) * 0.07f;
         float swing = move == 0 ? 0f : (float)Math.sin(walk) * 0.20f;
 
