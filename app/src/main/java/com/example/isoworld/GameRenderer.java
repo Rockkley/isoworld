@@ -38,6 +38,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private final float[] mvp = new float[16];
     private long last = 0;
     private FloatBuffer cube;
+    private final java.util.HashMap<Long, Float> visualMemory = new java.util.HashMap<>();
 
     private static final float[] CUBE = {
         -0.5f,-0.5f,0.5f, 0.5f,-0.5f,0.5f, 0.5f,0.5f,0.5f,
@@ -132,7 +133,13 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     }
 
     private void drawWorld() {
-        drawBox(0, -0.28f, 0, 100f, 0.45f, 100f, 0.34f, 0.58f, 0.37f);
+        // Split the ground into tiles: each tile can be hidden by an occluder.
+        for (int gx = -6; gx <= 6; gx++) {
+            for (int gz = -6; gz <= 6; gz++) {
+                drawBox(gx * 8f, -0.28f, gz * 8f, 8f, 0.45f, 8f,
+                    0.34f, 0.58f, 0.37f);
+            }
+        }
 
         // A paved square around the building makes all four approaches walkable.
         drawBox(0, -0.015f, 0, 13.2f, 0.08f, 13.2f, 0.68f, 0.66f, 0.59f);
@@ -250,10 +257,85 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private void drawBox(float px, float py, float pz, float sx, float sy, float sz,
                          float r, float g, float b) {
+        float memory = updateAndGetMemory(px, py, pz);
+        if (memory < 0f) {
+            r = g = b = 0.008f;
+        } else if (memory < 1f) {
+            // Previously observed geometry remains as a dark monochrome silhouette.
+            float luminance = 0.299f * r + 0.587f * g + 0.114f * b;
+            float shade = (0.035f + 0.20f * memory) * (0.55f + 0.45f * luminance);
+            r = g = b = shade;
+        }
         Matrix.setIdentityM(model, 0);
         Matrix.translateM(model, 0, px, py, pz);
         Matrix.scaleM(model, 0, sx, sy, sz);
         draw(r, g, b);
+    }
+
+    private float updateAndGetMemory(float px, float py, float pz) {
+        // The building remains visible as the object that blocks the view.
+        boolean partOfBuilding = Math.abs(px) <= BUILDING_HALF &&
+            Math.abs(pz) <= BUILDING_HALF && py >= 0f && py <= 4.6f;
+        boolean visible = partOfBuilding || hasLineOfSight(px, py, pz);
+        long key = memoryKey(px, py, pz);
+        Float previous = visualMemory.get(key);
+        if (visible) {
+            // Exposure accumulates over time, reaching full remembered detail
+            // after roughly four seconds of direct observation.
+            float remembered = Math.min(1f, (previous == null ? 0f : previous) + 0.0042f);
+            visualMemory.put(key, remembered);
+            return 1f;
+        }
+        return previous == null ? -1f : previous;
+    }
+
+    private long memoryKey(float px, float py, float pz) {
+        int ix = Math.round(px * 2f), iy = Math.round(py * 2f), iz = Math.round(pz * 2f);
+        return (((long)ix & 0x1fffffL) << 42) |
+               (((long)iy & 0x1fffffL) << 21) |
+               ((long)iz & 0x1fffffL);
+    }
+
+    private boolean hasLineOfSight(float tx, float ty, float tz) {
+        float ox = x, oy = 1.45f, oz = z;
+        float dx = tx - ox, dy = ty - oy, dz = tz - oz;
+        if (rayHitsBox(ox, oy, oz, dx, dy, dz,
+                -BUILDING_HALF, 0f, -BUILDING_HALF,
+                BUILDING_HALF, 4.5f, BUILDING_HALF)) return false;
+
+        // Trees also occlude the view, including the canopy volume.
+        for (int i = -3; i <= 3; i++) {
+            if (i == 0) continue;
+            float treeX = i * 4.8f;
+            if (rayHitsBox(ox, oy, oz, dx, dy, dz,
+                    treeX - 0.82f, 0f, 4.88f,
+                    treeX + 0.82f, 3.15f, 6.52f)) return false;
+        }
+        return true;
+    }
+
+    private boolean rayHitsBox(float ox, float oy, float oz, float dx, float dy, float dz,
+            float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
+        float tMin = 0f, tMax = 0.985f;
+        if (Math.abs(dx) < 0.00001f) { if (ox < minX || ox > maxX) return false; }
+        else {
+            float a = (minX - ox) / dx, b = (maxX - ox) / dx;
+            if (a > b) { float q = a; a = b; b = q; }
+            tMin = Math.max(tMin, a); tMax = Math.min(tMax, b);
+        }
+        if (Math.abs(dy) < 0.00001f) { if (oy < minY || oy > maxY) return false; }
+        else {
+            float a = (minY - oy) / dy, b = (maxY - oy) / dy;
+            if (a > b) { float q = a; a = b; b = q; }
+            tMin = Math.max(tMin, a); tMax = Math.min(tMax, b);
+        }
+        if (Math.abs(dz) < 0.00001f) { if (oz < minZ || oz > maxZ) return false; }
+        else {
+            float a = (minZ - oz) / dz, b = (maxZ - oz) / dz;
+            if (a > b) { float q = a; a = b; b = q; }
+            tMin = Math.max(tMin, a); tMax = Math.min(tMax, b);
+        }
+        return tMax >= 0f && tMin <= tMax;
     }
 
     private void drawRotBox(float px, float py, float pz, float sx, float sy, float sz,
