@@ -30,7 +30,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private float walk = 0f;
     private boolean faceCamera = false;
 
-    private int program, posLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture;
+    private int program, posLoc, normalLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc;\n    private volatile float sunAngle = 225f;
     private static final int MEMORY_SIZE = 256;
     private static final float MEMORY_WORLD_SIZE = 96.0f;
     private final byte[] explored = new byte[MEMORY_SIZE * MEMORY_SIZE];
@@ -41,7 +41,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private final float[] vp = new float[16];
     private final float[] mvp = new float[16];
     private long last = 0;
-    private FloatBuffer cube;
+    private FloatBuffer cube;\n    private FloatBuffer cubeNormals;
 
     private static final float[] CUBE = {
         -0.5f,-0.5f,0.5f, 0.5f,-0.5f,0.5f, 0.5f,0.5f,0.5f,
@@ -58,63 +58,65 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         -0.5f,-0.5f,-0.5f, 0.5f,-0.5f,0.5f, -0.5f,-0.5f,0.5f
     };
 
+    private static final float[] CUBE_NORMALS = {
+        0,0,1, 0,0,1, 0,0,1, 0,0,1, 0,0,1, 0,0,1,
+        0,0,-1, 0,0,-1, 0,0,-1, 0,0,-1, 0,0,-1, 0,0,-1,
+        -1,0,0, -1,0,0, -1,0,0, -1,0,0, -1,0,0, -1,0,0,
+        1,0,0, 1,0,0, 1,0,0, 1,0,0, 1,0,0, 1,0,0,
+        0,1,0, 0,1,0, 0,1,0, 0,1,0, 0,1,0, 0,1,0,
+        0,-1,0, 0,-1,0, 0,-1,0, 0,-1,0, 0,-1,0, 0,-1,0
+    };
+
     private static final String VS =
-        "uniform mat4 uMVP; uniform mat4 uModel; attribute vec3 aPos; " +
-        "varying vec3 vWorldPos; " +
-        "void main(){ vec4 world=uModel*vec4(aPos,1.0); vWorldPos=world.xyz; gl_Position=uMVP*vec4(aPos,1.0); }";
+        "uniform mat4 uMVP; uniform mat4 uModel; attribute vec3 aPos; attribute vec3 aNormal; " +
+        "varying vec3 vWorldPos; varying vec3 vNormal; " +
+        "void main(){ vec4 world=uModel*vec4(aPos,1.0); vWorldPos=world.xyz; " +
+        "vNormal=normalize(mat3(uModel)*aNormal); gl_Position=uMVP*vec4(aPos,1.0); }";
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
-        "uniform vec3 uEye; uniform vec2 uForward; " +
+        "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; " +
-        "varying vec3 vWorldPos; " +
-        "bool slab(float origin, float dir, float minB, float maxB, inout float nearT, inout float farT) { " +
-        " if(abs(dir)<0.0001) return origin>=minB && origin<=maxB; " +
-        " float a=(minB-origin)/dir; float b=(maxB-origin)/dir; " +
-        " if(a>b){float q=a;a=b;b=q;} " +
-        " nearT=max(nearT,a); farT=min(farT,b); return nearT<=farT; " +
-        "} " +
-        "bool rayBox(vec3 origin, vec3 target, vec3 bmin, vec3 bmax, out float enterT) { " +
-        " vec3 ray=target-origin; float n=0.0; float f=1.0; " +
-        " if(!slab(origin.x,ray.x,bmin.x,bmax.x,n,f)) return false; " +
-        " if(!slab(origin.y,ray.y,bmin.y,bmax.y,n,f)) return false; " +
-        " if(!slab(origin.z,ray.z,bmin.z,bmax.z,n,f)) return false; " +
-        " enterT=n; return f>0.0 && n<=f; " +
-        "} " +
-        "float treeShade(vec3 target) { " +
-        " float shade=1.0; " +
-        " for(int i=0;i<6;i++){ " +
-        " float treeX=(float(i<3?i-3:i-2))*4.8; " +
-        " vec3 mn=vec3(treeX-0.82,0.0,4.88); " +
-        " vec3 mx=vec3(treeX+0.82,3.15,6.52); " +
-        " bool inside=target.x>=mn.x && target.x<=mx.x && target.y>=mn.y && target.y<=mx.y && target.z>=mn.z && target.z<=mx.z; " +
-        " if(!inside){ " +
-        " float t=0.0; " +
-        " vec3 softMin=mn-vec3(0.16,0.10,0.16); vec3 softMax=mx+vec3(0.16,0.10,0.16); " +
-        " if(rayBox(uEye,target,softMin,softMax,t) && t<0.995){ " +
-        " float hardT=0.0; bool hard=rayBox(uEye,target,mn,mx,hardT) && hardT<0.995; " +
-        " float amount=hard?0.32:0.12; " +
-        " shade=min(shade,1.0-amount); " +
-        " } " +
-        " } " +
-        " } " +
-        " return shade; " +
-        "} " +
-        "void main(){ " +
-        " vec2 delta=vWorldPos.xz-uEye.xz; " +
-        " float forwardDistance=dot(delta,uForward); " +
-        " float cone=smoothstep(-0.5,0.0,forwardDistance); " +
-        " float buildingEnter=0.0; " +
-        " bool buildingHit=rayBox(uEye,vWorldPos,uBuildingMin,uBuildingMax,buildingEnter); " +
-        " float buildingVisibility=(buildingHit && buildingEnter<0.90)?0.055:1.0; " +
-        " float t=0.0; " +
-        " bool extraHit=rayBox(uEye,vWorldPos,vec3(-12.0,0.0,-2.0),vec3(-8.0,3.8,2.0),t) && t<0.90; " +
-        " extraHit=extraHit || (rayBox(uEye,vWorldPos,vec3(8.0,0.0,4.0),vec3(12.0,3.8,8.0),t) && t<0.90); " +
-        " extraHit=extraHit || (rayBox(uEye,vWorldPos,vec3(-10.0,0.0,12.0),vec3(-6.0,3.8,16.0),t) && t<0.90); " +
-        " float memory=texture2D(uMemory,(vWorldPos.xz+vec2(48.0))/96.0).r; " +
-        " float remembered=mix(0.055,0.22,memory); " +
-        " float visibility=mix(remembered,1.0,cone)*buildingVisibility*(extraHit?0.055:1.0)*treeShade(vWorldPos); " +
-        " gl_FragColor=vec4(uColor.rgb*visibility,uColor.a); " +
-        " }";
+        "varying vec3 vWorldPos; varying vec3 vNormal; " +
+        "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
+        " if(abs(dir)<0.0001) return origin>=mn && origin<=mx; " +
+        " float a=(mn-origin)/dir; float b=(mx-origin)/dir; if(a>b){float q=a;a=b;b=q;} " +
+        " nearT=max(nearT,a); farT=min(farT,b); return nearT<=farT; } " +
+        "bool rayBox(vec3 origin,vec3 target,vec3 mn,vec3 mx,out float enterT){ " +
+        " vec3 d=target-origin; float n=0.0; float f=1.0; " +
+        " if(!slab(origin.x,d.x,mn.x,mx.x,n,f)) return false; " +
+        " if(!slab(origin.y,d.y,mn.y,mx.y,n,f)) return false; " +
+        " if(!slab(origin.z,d.z,mn.z,mx.z,n,f)) return false; " +
+        " enterT=n; return f>0.0 && n<=f; } " +
+        "float obstacleShade(vec3 p){ float shade=1.0; float t=0.0; " +
+        " vec3 a=vec3(-2.45,0.0,-2.45), b=vec3(2.45,4.5,2.45); " +
+        " if(rayBox(uEye,p,a,b,t) && t<0.985) shade*=0.10; " +
+        " if(rayBox(uEye,p,vec3(-12.0,0.0,-2.0),vec3(-8.0,3.8,2.0),t) && t<0.985) shade*=0.10; " +
+        " if(rayBox(uEye,p,vec3(8.0,0.0,4.0),vec3(12.0,3.8,8.0),t) && t<0.985) shade*=0.10; " +
+        " if(rayBox(uEye,p,vec3(-10.0,0.0,12.0),vec3(-6.0,3.8,16.0),t) && t<0.985) shade*=0.10; " +
+        " for(int i=0;i<6;i++){ float tx=(float(i<3?i-3:i-2))*4.8; " +
+        " vec3 tmn=vec3(tx-0.82,0.0,4.88); vec3 tmx=vec3(tx+0.82,3.15,6.52); " +
+        " if(rayBox(uEye,p,tmn-vec3(0.24,0.12,0.24),tmx+vec3(0.24,0.12,0.24),t) && t<0.985){ " +
+        " float core=0.0; bool hard=rayBox(uEye,p,tmn,tmx,core) && core<0.985; " +
+        " shade*=hard?0.58:0.86; } } return shade; } " +
+        "void main(){ vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
+        " float facing=dot(delta/max(dist,0.001),uForward); " +
+        " float live=smoothstep(-0.10,0.10,facing); " +
+        " live*=1.0-0.22*smoothstep(22.0,34.0,dist); " +
+        " vec2 uv=clamp((vWorldPos.xz+vec2(48.0))/96.0,vec2(0.001),vec2(0.999)); " +
+        " float memory=texture2D(uMemory,uv).r; " +
+        " memory=smoothstep(0.10,0.90,memory); " +
+        " float remembered=0.13+0.10*memory; " +
+        " float visibility=mix(0.018,remembered,memory); " +
+        " visibility=mix(visibility,1.0,live); " +
+        " visibility*=obstacleShade(vWorldPos); " +
+        " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
+        " float lighting=0.30+0.70*diffuse; " +
+        " vec3 V=normalize(uEye-vWorldPos); float rim=pow(1.0-abs(dot(N,V)),3.0); " +
+        " vec3 base=uColor.rgb*lighting; " +
+        " vec3 rememberedTint=mix(base,vec3(0.30,0.38,0.48),0.58); " +
+        " vec3 color=mix(rememberedTint,base,live); " +
+        " color=mix(color,color+vec3(0.12,0.17,0.23)*rim*memory*(1.0-live),0.65); " +
+        " gl_FragColor=vec4(color*visibility,uColor.a); }";
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         GLES20.glClearColor(0.72f, 0.82f, 0.88f, 1f);
@@ -130,7 +132,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         forwardLoc = GLES20.glGetUniformLocation(program, "uForward");
         buildingMinLoc = GLES20.glGetUniformLocation(program, "uBuildingMin");
         buildingMaxLoc = GLES20.glGetUniformLocation(program, "uBuildingMax");
-        memoryLoc = GLES20.glGetUniformLocation(program, "uMemory");
+        memoryLoc = GLES20.glGetUniformLocation(program, "uMemory");\n        sunDirectionLoc = GLES20.glGetUniformLocation(program, "uSunDirection");\n        normalLoc = GLES20.glGetAttribLocation(program, "aNormal");
         int[] tex = new int[1];
         GLES20.glGenTextures(1, tex, 0);
         memoryTexture = tex[0];
@@ -144,7 +146,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
         cube = ByteBuffer.allocateDirect(CUBE.length * 4)
             .order(ByteOrder.nativeOrder()).asFloatBuffer();
-        cube.put(CUBE).position(0);
+        cube.put(CUBE).position(0);\n        cubeNormals = ByteBuffer.allocateDirect(CUBE_NORMALS.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();\n        cubeNormals.put(CUBE_NORMALS).position(0);
         last = System.nanoTime();
     }
 
@@ -451,10 +453,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glEnableVertexAttribArray(posLoc);
         GLES20.glVertexAttribPointer(posLoc, 3, GLES20.GL_FLOAT, false, 0, cube);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, CUBE.length / 3);
-        GLES20.glDisableVertexAttribArray(posLoc);
+        GLES20.glDisableVertexAttribArray(posLoc);\n        GLES20.glDisableVertexAttribArray(normalLoc);
     }
 
-    void rotateBy(float delta) {
+    void setSunAngle(float degrees) { sunAngle = degrees; }\n\n    void rotateBy(float delta) {
         targetCameraYaw += delta;
         targetHeading += delta;
     }
