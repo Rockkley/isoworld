@@ -90,15 +90,19 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " if(!slab(origin.y,d.y,mn.y,mx.y,n,f)) return false; " +
         " if(!slab(origin.z,d.z,mn.z,mx.z,n,f)) return false; " +
         " enterT=n; return f>0.0 && n<=f; } " +
+        "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.035))) && all(lessThanEqual(p,mx+vec3(0.035))); } " +
         "float obstacleShade(vec3 p){ float shade=1.0; float t=0.0; " +
         " vec3 a=vec3(-2.45,0.0,-2.45), b=vec3(2.45,4.5,2.45); " +
-        " if(rayBox(uEye,p,a,b,t) && t<0.985) shade*=0.10; " +
-        " if(rayBox(uEye,p,vec3(-12.0,0.0,-2.0),vec3(-8.0,3.8,2.0),t) && t<0.985) shade*=0.10; " +
-        " if(rayBox(uEye,p,vec3(8.0,0.0,4.0),vec3(12.0,3.8,8.0),t) && t<0.985) shade*=0.10; " +
-        " if(rayBox(uEye,p,vec3(-10.0,0.0,12.0),vec3(-6.0,3.8,16.0),t) && t<0.985) shade*=0.10; " +
+        " if(!insideBox(p,a,b) && rayBox(uEye,p,a,b,t) && t<0.999) shade*=0.10; " +
+        " vec3 a1=vec3(-12.0,0.0,-2.0), b1=vec3(-8.0,3.8,2.0); " +
+        " if(!insideBox(p,a1,b1) && rayBox(uEye,p,a1,b1,t) && t<0.999) shade*=0.10; " +
+        " vec3 a2=vec3(8.0,0.0,4.0), b2=vec3(12.0,3.8,8.0); " +
+        " if(!insideBox(p,a2,b2) && rayBox(uEye,p,a2,b2,t) && t<0.999) shade*=0.10; " +
+        " vec3 a3=vec3(-10.0,0.0,12.0), b3=vec3(-6.0,3.8,16.0); " +
+        " if(!insideBox(p,a3,b3) && rayBox(uEye,p,a3,b3,t) && t<0.999) shade*=0.10; " +
         " for(int i=0;i<6;i++){ float tx=(float(i<3?i-3:i-2))*4.8; " +
         " vec3 tmn=vec3(tx-0.82,0.0,4.88); vec3 tmx=vec3(tx+0.82,3.15,6.52); " +
-        " if(rayBox(uEye,p,tmn-vec3(0.24,0.12,0.24),tmx+vec3(0.24,0.12,0.24),t) && t<0.985){ " +
+        " if(!insideBox(p,tmn,tmx) && rayBox(uEye,p,tmn-vec3(0.24,0.12,0.24),tmx+vec3(0.24,0.12,0.24),t) && t<0.999){ " +
         " float edge=max(max(tmn.x-p.x,p.x-tmx.x),max(tmn.z-p.z,p.z-tmx.z)); " +
         " float softness=1.0-smoothstep(0.0,0.24,max(edge,0.0)); " +
         " shade*=1.0-0.38*softness; } } return shade; } " +
@@ -212,6 +216,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
 
         drawWorld();
+        drawSceneShadows();
         drawBuilding();
         drawTestBuildings();
         drawCharacter();
@@ -252,6 +257,41 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             drawBox(tx, 1.85f, 5.7f, 1.45f, 1.65f, 1.45f, 0.17f, 0.48f, 0.22f);
             drawBox(tx + 0.18f, 2.55f, 5.7f, 1.0f, 1.0f, 1.0f, 0.21f, 0.56f, 0.25f);
         }
+    }
+
+    private void drawSceneShadows() {
+        float angle = (float)Math.toRadians(sunAngle);
+        float dirX = -(float)Math.cos(angle);
+        float dirZ = -(float)Math.sin(angle);
+        float horizontal = 0.68f;
+        float vertical = 0.72f;
+        drawShadow(0f, 0f, 5.15f, 5.15f, 4.5f, dirX, dirZ, horizontal, vertical);
+        drawShadow(-10f, 4f, 4.0f, 4.0f, 3.8f, dirX, dirZ, horizontal, vertical);
+        drawShadow(10f, 6f, 4.0f, 4.0f, 3.8f, dirX, dirZ, horizontal, vertical);
+        drawShadow(-8f, 14f, 4.0f, 4.0f, 3.8f, dirX, dirZ, horizontal, vertical);
+        for (int i = -3; i <= 3; i++) {
+            if (i == 0) continue;
+            float tx = i * 4.8f;
+            drawShadow(tx, 5.7f, 1.55f, 1.55f, 3.35f, dirX, dirZ, horizontal, vertical);
+        }
+    }
+
+    private void drawShadow(float px, float pz, float width, float depth, float height,
+                            float dirX, float dirZ, float horizontal, float vertical) {
+        float length = height * horizontal / vertical;
+        float centerX = px + dirX * length * 0.5f;
+        float centerZ = pz + dirZ * length * 0.5f;
+        float rotation = (float)Math.toDegrees(Math.atan2(dirX, dirZ));
+        Matrix.setIdentityM(model, 0);
+        Matrix.translateM(model, 0, centerX, -0.035f, centerZ);
+        Matrix.rotateM(model, 0, rotation, 0f, 1f, 0f);
+        Matrix.scaleM(model, 0, width * 1.12f, 0.018f, depth + length);
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        GLES20.glDepthMask(false);
+        draw(0.055f, 0.075f, 0.085f, 0.30f);
+        GLES20.glDepthMask(true);
+        GLES20.glDisable(GLES20.GL_BLEND);
     }
 
     private void drawBuilding() {
@@ -463,7 +503,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         draw(r, g, b);
     }
 
-    private void draw(float r, float g, float b) {
+    private void draw(float r, float g, float b) { draw(r, g, b, 1f); }
+
+    private void draw(float r, float g, float b, float alpha) {
         Matrix.multiplyMM(mvp, 0, vp, 0, model, 0);
         GLES20.glUseProgram(program);
         GLES20.glUniformMatrix4fv(mvpLoc, 1, false, mvp, 0);
@@ -472,7 +514,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform2f(forwardLoc, (float)Math.sin(heading), (float)Math.cos(heading));
         GLES20.glUniform3f(buildingMinLoc, -BUILDING_HALF, 0f, -BUILDING_HALF);
         GLES20.glUniform3f(buildingMaxLoc, BUILDING_HALF, 4.5f, BUILDING_HALF);
-        GLES20.glUniform4f(colorLoc, r, g, b, 1f);
+        GLES20.glUniform4f(colorLoc, r, g, b, alpha);
         float angle = (float)Math.toRadians(sunAngle);
         GLES20.glUniform3f(sunDirectionLoc,
             (float)Math.cos(angle) * 0.68f, 0.72f, (float)Math.sin(angle) * 0.68f);
