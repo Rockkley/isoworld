@@ -63,20 +63,46 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "uniform vec3 uEye; uniform vec2 uForward; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; " +
         "varying vec3 vWorldPos; " +
-        "bool blockedByBuilding(vec3 origin, vec3 target) { " +
-        " vec3 ray=target-origin; vec3 inv=1.0/ray; " +
-        " vec3 t0=(uBuildingMin-origin)*inv; vec3 t1=(uBuildingMax-origin)*inv; " +
-        " vec3 lo=min(t0,t1); vec3 hi=max(t0,t1); " +
-        " float nearT=max(max(lo.x,lo.y),lo.z); " +
-        " float farT=min(min(hi.x,hi.y),hi.z); " +
-        " return farT>=max(nearT,0.0) && nearT<0.995 && farT>0.0; " +
+        "bool slab(float origin, float dir, float minB, float maxB, inout float nearT, inout float farT) { " +
+        " if(abs(dir)<0.0001) return origin>=minB && origin<=maxB; " +
+        " float a=(minB-origin)/dir; float b=(maxB-origin)/dir; " +
+        " if(a>b){float q=a;a=b;b=q;} " +
+        " nearT=max(nearT,a); farT=min(farT,b); return nearT<=farT; " +
+        "} " +
+        "bool rayBox(vec3 origin, vec3 target, vec3 bmin, vec3 bmax, out float enterT) { " +
+        " vec3 ray=target-origin; float n=0.0; float f=1.0; " +
+        " if(!slab(origin.x,ray.x,bmin.x,bmax.x,n,f)) return false; " +
+        " if(!slab(origin.y,ray.y,bmin.y,bmax.y,n,f)) return false; " +
+        " if(!slab(origin.z,ray.z,bmin.z,bmax.z,n,f)) return false; " +
+        " enterT=n; return f>0.0 && n<=f; " +
+        "} " +
+        "float treeShade(vec3 target) { " +
+        " float shade=1.0; " +
+        " for(int i=0;i<6;i++){ " +
+        " float treeX=(float(i<3?i-3:i-2))*4.8; " +
+        " vec3 mn=vec3(treeX-0.82,0.0,4.88); " +
+        " vec3 mx=vec3(treeX+0.82,3.15,6.52); " +
+        " bool inside=target.x>=mn.x && target.x<=mx.x && target.y>=mn.y && target.y<=mx.y && target.z>=mn.z && target.z<=mx.z; " +
+        " if(!inside){ " +
+        " float t=0.0; " +
+        " vec3 softMin=mn-vec3(0.16,0.10,0.16); vec3 softMax=mx+vec3(0.16,0.10,0.16); " +
+        " if(rayBox(uEye,target,softMin,softMax,t) && t<0.995){ " +
+        " float hardT=0.0; bool hard=rayBox(uEye,target,mn,mx,hardT) && hardT<0.995; " +
+        " float amount=hard?0.32:0.12; " +
+        " shade=min(shade,1.0-amount); " +
+        " } " +
+        " } " +
+        " } " +
+        " return shade; " +
         "} " +
         "void main(){ " +
         " vec2 delta=vWorldPos.xz-uEye.xz; " +
         " float forwardDistance=dot(delta,uForward); " +
         " float cone=smoothstep(-0.5,0.0,forwardDistance); " +
-        " float blocked=blockedByBuilding(uEye,vWorldPos)?0.055:1.0; " +
-        " float visibility=mix(0.055,1.0,cone)*blocked; " +
+        " float buildingEnter=0.0; " +
+        " bool buildingHit=rayBox(uEye,vWorldPos,uBuildingMin,uBuildingMax,buildingEnter); " +
+        " float buildingVisibility=(buildingHit && buildingEnter<0.90)?0.055:1.0; " +
+        " float visibility=mix(0.055,1.0,cone)*buildingVisibility*treeShade(vWorldPos); " +
         " gl_FragColor=vec4(uColor.rgb*visibility,uColor.a); " +
         " }";
 
@@ -280,75 +306,12 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private void drawBox(float px, float py, float pz, float sx, float sy, float sz,
                          float r, float g, float b) {
-        // Keep the building itself visible as the solid occluder.
-        // Tree occlusion is still tested per object. The view cone and building
-        // self-occlusion are evaluated per fragment in the shader.
-        if (!hasClearTreeLineOfSight(px, py, pz)) {
-            r *= 0.055f;
-            g *= 0.055f;
-            b *= 0.055f;
-        }
-
+        // View-cone, building occlusion and soft tree shadows are evaluated
+        // per fragment in the shader to avoid hard object-sized dark patches.
         Matrix.setIdentityM(model, 0);
         Matrix.translateM(model, 0, px, py, pz);
         Matrix.scaleM(model, 0, sx, sy, sz);
         draw(r, g, b);
-    }
-
-    private boolean hasClearTreeLineOfSight(float tx, float ty, float tz) {
-        // Approximate the character's eye position, not the elevated camera.
-        float ox = x, oy = 1.45f, oz = z;
-        float dx = tx - ox, dy = ty - oy, dz = tz - oz;
-
-        // The building is tested per fragment in the shader so its near
-        // facade stays visible while its far facade is correctly occluded.
-        // Trees block sight, but a tree must not hide its own trunk/canopy.
-        for (int i = -3; i <= 3; i++) {
-            if (i == 0) continue;
-            float treeX = i * 4.8f;
-            float minX = treeX - 0.82f, maxX = treeX + 0.82f;
-            float minY = 0f, maxY = 3.15f;
-            float minZ = 4.88f, maxZ = 6.52f;
-
-            boolean targetBelongsToThisTree =
-                tx >= minX && tx <= maxX &&
-                ty >= minY && ty <= maxY &&
-                tz >= minZ && tz <= maxZ;
-            if (targetBelongsToThisTree) continue;
-
-            if (rayHitsBox(ox, oy, oz, dx, dy, dz,
-                    minX, minY, minZ, maxX, maxY, maxZ)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private boolean rayHitsBox(float ox, float oy, float oz, float dx, float dy, float dz,
-            float minX, float minY, float minZ, float maxX, float maxY, float maxZ) {
-        float tMin = 0f, tMax = 0.985f;
-        if (Math.abs(dx) < 0.00001f) {
-            if (ox < minX || ox > maxX) return false;
-        } else {
-            float a = (minX - ox) / dx, b = (maxX - ox) / dx;
-            if (a > b) { float q = a; a = b; b = q; }
-            tMin = Math.max(tMin, a); tMax = Math.min(tMax, b);
-        }
-        if (Math.abs(dy) < 0.00001f) {
-            if (oy < minY || oy > maxY) return false;
-        } else {
-            float a = (minY - oy) / dy, b = (maxY - oy) / dy;
-            if (a > b) { float q = a; a = b; b = q; }
-            tMin = Math.max(tMin, a); tMax = Math.min(tMax, b);
-        }
-        if (Math.abs(dz) < 0.00001f) {
-            if (oz < minZ || oz > maxZ) return false;
-        } else {
-            float a = (minZ - oz) / dz, b = (maxZ - oz) / dz;
-            if (a > b) { float q = a; a = b; b = q; }
-            tMin = Math.max(tMin, a); tMax = Math.min(tMax, b);
-        }
-        return tMax >= 0f && tMin <= tMax;
     }
 
     private void drawRotBox(float px, float py, float pz, float sx, float sy, float sz,
