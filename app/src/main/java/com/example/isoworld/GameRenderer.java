@@ -121,29 +121,15 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.012))) && all(lessThanEqual(p,mx+vec3(0.012))); } " +
         "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.965; } " +
         "float buildingOccluded(vec3 p){ vec2 right=vec2(uForward.y,-uForward.x); float blocked=0.0; " +
-        " for(int i=0;i<3;i++){ vec3 q=p; if(i==1) q.xz+=right*0.065; else if(i==2) q.xz-=right*0.065; " +
+        " for(int i=0;i<3;i++){ vec3 q=p; if(i==1) q.xz+=right*0.24; else if(i==2) q.xz-=right*0.24; " +
         " bool hit=rayBlocked(q,vec3(-2.40,0.0,-2.40),vec3(2.40,4.31,2.40)); " +
         " hit=hit || rayBlocked(q,vec3(-12.00,0.0,-2.00),vec3(-8.00,4.28,2.00)); " +
         " hit=hit || rayBlocked(q,vec3(8.00,0.0,4.00),vec3(12.00,4.28,8.00)); " +
         " hit=hit || rayBlocked(q,vec3(-10.00,0.0,12.00),vec3(-6.00,4.28,16.00)); " +
         " if(hit) blocked+=0.3333; } return blocked; } " +
         "float sunlightVisibility(vec3 p){ return 1.0; } " +
-        "float smokeHash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); } " +
-        "float smokeNoise(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f); " +
-        " float a=smokeHash(i); float b=smokeHash(i+vec2(1.0,0.0)); " +
-        " float c=smokeHash(i+vec2(0.0,1.0)); float d=smokeHash(i+vec2(1.0,1.0)); " +
-        " return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); } " +
-        "float smokeFbm(vec2 p){ float n=0.0; float w=0.55; " +
-        " n+=smokeNoise(p)*w; p=p*2.03+vec2(13.7,7.1); w*=0.5; " +
-        " n+=smokeNoise(p)*w; p=p*2.01-vec2(5.2,19.3); w*=0.5; " +
-        " n+=smokeNoise(p)*w; return n/0.9625; } " +
-        "float smokeEdge(vec3 p){ vec2 drift=vec2(uFogTime*0.035,-uFogTime*0.023); " +
-        " vec2 q=p.xz*0.34+drift; float warp=smokeFbm(q*0.62+vec2(4.0,9.0)); " +
-        " q+=vec2(warp-0.5,smokeFbm(q*0.51+vec2(17.0,3.0))-0.5)*1.8; " +
-        " float broad=smokeFbm(q*1.15); float wisps=smokeFbm(q*2.7+drift*1.7); " +
-        " return clamp(broad*0.68+wisps*0.32,0.0,1.0); } " +
         "void main(){ if(uBuilding>0.5 && vNormal.y>0.72 && vWorldPos.y>1.55) discard; " +
-        " if(uShadow>0.5){ float shadowEdge=smokeEdge(vWorldPos); vec2 d=vWorldPos.xz-uShadowCenter; " +
+        " if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
         " float side=dot(d,vec2(uShadowAxis.y,-uShadowAxis.x))/uShadowRadii.x; " +
         " float along=dot(d,uShadowAxis)/uShadowRadii.y; float radius=length(vec2(side,along)); " +
         " float ellipseAlpha=(1.0-smoothstep(0.36,1.08,radius))*0.19; " +
@@ -151,12 +137,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float alpha=mix(ellipseAlpha,vShadowAlpha*uColor.a,uShadowPolygon); " +
         " vec2 shadowDelta=vWorldPos.xz-uEye.xz; float shadowDist=length(shadowDelta); " +
         " float shadowFacing=dot(shadowDelta/max(shadowDist,0.001),uForward); " +
-        " float shadowFacingWarp=shadowFacing+(shadowEdge-0.5)*0.72; " +
-        " float shadowLive=smoothstep(-0.24,0.24,shadowFacingWarp); " +
-        " float shadowRange=shadowDist+(shadowEdge-0.5)*3.4; " +
-        " shadowLive*=1.0-smoothstep(27.0,39.0,shadowRange); " +
+        " float shadowLive=smoothstep(-0.42,0.42,shadowFacing); " +
+        " shadowLive*=1.0-smoothstep(28.0,40.0,shadowDist); " +
         " float shadowOcc=buildingOccluded(vWorldPos); " +
-        " shadowLive*=1.0-smoothstep(0.02,0.98,shadowOcc); " +
+        " shadowLive*=1.0-smoothstep(0.0,1.0,shadowOcc); " +
         " float shadowFog=1.0-shadowLive; " +
         " float shadowCloud=sin(vWorldPos.x*0.19+vWorldPos.z*0.13+uFogTime*0.20); " +
         " shadowFog=clamp(shadowFog*(0.96+0.04*shadowCloud),0.0,1.0); " +
@@ -165,15 +149,11 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " gl_FragColor=vec4(shadowColor,alpha); return; } " +
         " vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
         " float facing=dot(delta/max(dist,0.001),uForward); " +
-        " float edgeSmoke=smokeEdge(vWorldPos); " +
-        " float warpedFacing=facing+(edgeSmoke-0.5)*0.72; " +
-        " float live=smoothstep(-0.24,0.24,warpedFacing); " +
-        " float warpedDistance=dist+(edgeSmoke-0.5)*3.4; " +
-        " live*=1.0-smoothstep(27.0,39.0,warpedDistance); " +
+        " float live=smoothstep(-0.42,0.42,facing); " +
+        " live*=1.0-smoothstep(28.0,40.0,dist); " +
         " float visibility=live; " +
         " float occlusion=buildingOccluded(vWorldPos); " +
-        " float softOcclusion=clamp(occlusion+(edgeSmoke-0.5)*0.20,0.0,1.0); " +
-        " visibility*=1.0-smoothstep(0.02,0.98,softOcclusion); " +
+        " visibility*=1.0-smoothstep(0.0,1.0,occlusion); " +
         " visibility=mix(visibility,1.0,uPlayer); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
         " float sunVis=1.0; " +

@@ -36,3 +36,11 @@
 - Added irregular billowing wisps to the forward-cone and distance boundaries, plus subtle breakup around occlusion edges; fog remains filled behind the edge rather than becoming transparent holes.
 - Applied the same drifting boundary field to shadow visibility so silhouettes remain coherent inside the fog.
 - Preserved the gray fog interior, object shadows, and distance-blur slider. Shader cost and visual quality require Android-device testing.
+
+## 2026-12-09 — Feathered obstacle-occlusion edges and performance rollback
+
+- Corrected the target: softened the dark occlusion silhouettes cast by buildings and other blockers, not the outer edge of the visibility cone.
+- Removed the expensive procedural smoke-noise shader calculations that increased fragment cost and caused additional frame drops.
+- Increased spacing between the three existing occlusion rays to widen their coverage transition, then applied a continuous smoothstep to the occlusion coverage for softer darkening boundaries.
+- Applied the same feathered occlusion transition to shadow rendering; preserved the regular visibility cone, gray fog, and distance-blur slider.
+- Android device performance and visual quality still require on-device testing.
