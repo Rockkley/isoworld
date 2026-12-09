@@ -98,6 +98,26 @@ public class MainActivity extends Activity {
             @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
         sunPanel.addView(blurSlider, new LinearLayout.LayoutParams(dp(220), dp(34)));
+        TextView lightLabel = new TextView(this);
+        lightLabel.setText("ОСВЕЩЕНИЕ · 35%");
+        lightLabel.setTextColor(Color.WHITE);
+        lightLabel.setTextSize(10);
+        lightLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        lightLabel.setGravity(Gravity.CENTER);
+        sunPanel.addView(lightLabel, new LinearLayout.LayoutParams(-1, dp(18)));
+        SeekBar lightSlider = new SeekBar(this);
+        lightSlider.setMax(100);
+        lightSlider.setProgress(35);
+        lightSlider.setContentDescription("Яркость осветляющего фильтра");
+        lightSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                game.setLightStrength(value / 100f);
+                lightLabel.setText("ОСВЕЩЕНИЕ · " + value + "%");
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        sunPanel.addView(lightSlider, new LinearLayout.LayoutParams(dp(220), dp(34)));
         FrameLayout.LayoutParams sunLp = new FrameLayout.LayoutParams(
             dp(260), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         sunLp.bottomMargin = dp(16);

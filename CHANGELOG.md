@@ -84,3 +84,10 @@
 - Reduced obstacle-occlusion ray checks from three offset rays to one central ray per fragment; occlusion edges may be less feathered.
 - Throttled explored-memory scans and texture uploads while the player is stationary or has moved/turned only slightly.
 - Android device performance and visual regression testing are still required.
+
+## 2026-12-09 — Uniform brightening filter and brightness control
+
+- Replaced the distance-dependent gray-to-white fog color gradient with a uniform white overlay inside the existing visibility/fog mask; the mask keeps its soft spatial boundary and distance-based activation.
+- Added an independent 0–100% brightness slider (default 35%) for the brightening filter; the distance-blur slider remains unchanged.
+- Routed brightness to the fragment shader through one uniform, adding no draw calls or texture samples.
+- Android build and physical-device visual/performance testing are required.
