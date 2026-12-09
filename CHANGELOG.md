@@ -91,3 +91,11 @@
 - Added an independent 0–100% brightness slider (default 35%) for the brightening filter; the distance-blur slider remains unchanged.
 - Routed brightness to the fragment shader through one uniform, adding no draw calls or texture samples.
 - Android build and physical-device visual/performance testing are required.
+
+## 2026-12-09 — Distance-based darkening that fades near the player
+
+- Replaced the white brightening overlay with a dark blue-gray overlay inside the existing visibility/fog mask.
+- Darkening is strongest on distant, hidden and screen-edge areas, then fades smoothly as the player approaches and those areas become visible.
+- Renamed the control to “ЗАТЕМНЕНИЕ” and set its default intensity to 65%; the slider remains independent of distance blur.
+- Kept the existing shader mask, soft transitions, draw-call count and texture-sample count unchanged.
+- Android build and physical-device visual/performance testing are required.

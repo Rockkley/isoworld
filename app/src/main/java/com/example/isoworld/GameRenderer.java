@@ -34,7 +34,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private int postProgram, sceneFbo, sceneTexture, sceneDepth, surfaceWidth, surfaceHeight;
     private int blurStrengthLoc, fogTimeLoc, viewportLoc, lightStrengthLoc;
     private volatile float blurStrength = 0.65f;
-    private volatile float lightStrength = 0.35f;
+    private volatile float lightStrength = 0.65f;
     private float fogTime = 0f;
     private FloatBuffer screenQuad;
     private boolean drawingShadow = false;
@@ -169,7 +169,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float cloudC=sin(vWorldPos.x*0.075+vWorldPos.z*-0.09+uFogTime*0.09); " +
         " float cloud=clamp(0.5+0.27*cloudA+0.16*cloudB+0.07*cloudC,0.0,1.0); " +
         " float fogAmount=1.0-visibility; vec2 screenUv=gl_FragCoord.xy/max(uViewport,vec2(1.0)); float edgeDistance=min(min(screenUv.x,1.0-screenUv.x),min(screenUv.y,1.0-screenUv.y)); float edgeBand=1.0-smoothstep(0.025,0.22,edgeDistance); float farEdgeFog=edgeBand*smoothstep(18.0,34.0,dist)*(1.0-uPlayer)*0.88; fogAmount=max(fogAmount,farEdgeFog); " +
-        " color=mix(color,vec3(1.0),clamp(fogAmount*uLightStrength,0.0,1.0)); " +
+        " color=mix(color,vec3(0.025,0.032,0.040),clamp(fogAmount*uLightStrength,0.0,1.0)); " +
         " float distanceMask=clamp((dist-2.5)/21.5,0.0,1.0); " +
         " gl_FragColor=vec4(color,distanceMask); }";
 

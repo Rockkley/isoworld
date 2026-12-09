@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
         });
         sunPanel.addView(blurSlider, new LinearLayout.LayoutParams(dp(220), dp(34)));
         TextView lightLabel = new TextView(this);
-        lightLabel.setText("ОСВЕЩЕНИЕ · 35%");
+        lightLabel.setText("ЗАТЕМНЕНИЕ · 65%");
         lightLabel.setTextColor(Color.WHITE);
         lightLabel.setTextSize(10);
         lightLabel.setTypeface(Typeface.DEFAULT_BOLD);
@@ -107,12 +107,12 @@ public class MainActivity extends Activity {
         sunPanel.addView(lightLabel, new LinearLayout.LayoutParams(-1, dp(18)));
         SeekBar lightSlider = new SeekBar(this);
         lightSlider.setMax(100);
-        lightSlider.setProgress(35);
-        lightSlider.setContentDescription("Яркость осветляющего фильтра");
+        lightSlider.setProgress(65);
+        lightSlider.setContentDescription("Сила затемнения дальних и невидимых областей");
         lightSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
                 game.setLightStrength(value / 100f);
-                lightLabel.setText("ОСВЕЩЕНИЕ · " + value + "%");
+                lightLabel.setText("ЗАТЕМНЕНИЕ · " + value + "%");
             }
             @Override public void onStartTrackingTouch(SeekBar bar) {}
             @Override public void onStopTrackingTouch(SeekBar bar) {}
