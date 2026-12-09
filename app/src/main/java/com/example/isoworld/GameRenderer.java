@@ -32,7 +32,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, buildingLoc, shadowLoc, shadowPolygonLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
     private int postProgram, sceneFbo, sceneTexture, sceneDepth, surfaceWidth, surfaceHeight;
-    private int blurStrengthLoc;
+    private int blurStrengthLoc, fogTimeLoc;
     private volatile float blurStrength = 0.65f;
     private FloatBuffer screenQuad;
     private boolean drawingShadow = false;
@@ -105,7 +105,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; uniform float uBuilding; " +
-        "uniform float uShadow; uniform float uShadowPolygon; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; " +
+        "uniform float uShadow; uniform float uShadowPolygon; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; uniform float uFogTime; " +
         "varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
         "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
         " if(abs(dir)<0.0001) return origin>=mn && origin<=mx; " +
@@ -147,8 +147,15 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float lighting=0.24+0.76*diffuse; lighting*=mix(0.42,1.0,sunVis); " +
         " vec3 V=normalize(uEye-vWorldPos); float rim=pow(1.0-abs(dot(N,V)),3.0); " +
         " vec3 color=uColor.rgb*lighting; color+=vec3(0.035,0.045,0.055)*rim; " +
+        " float cloudA=sin(vWorldPos.x*0.19+vWorldPos.z*0.13+uFogTime*0.20); " +
+        " float cloudB=sin(vWorldPos.x*-0.11+vWorldPos.z*0.23-uFogTime*0.14); " +
+        " float cloudC=sin(vWorldPos.x*0.075+vWorldPos.z*-0.09+uFogTime*0.09); " +
+        " float cloud=clamp(0.5+0.27*cloudA+0.16*cloudB+0.07*cloudC,0.0,1.0); " +
+        " float fogAmount=(1.0-visibility)*(0.94+0.06*cloud); " +
+        " vec3 fogColor=vec3(0.48,0.55,0.59)*(0.97+0.03*cloud); " +
+        " color=mix(color,fogColor,clamp(fogAmount,0.0,1.0)); " +
         " float distanceMask=clamp((dist-2.5)/21.5,0.0,1.0); " +
-        " gl_FragColor=vec4(color*visibility,distanceMask); }";
+        " gl_FragColor=vec4(color,distanceMask); }";
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         GLES20.glClearColor(0.72f, 0.82f, 0.88f, 0f);
@@ -158,6 +165,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         program = link(VS, FS);
         postProgram = link(POST_VS, POST_FS);
         blurStrengthLoc = GLES20.glGetUniformLocation(postProgram, "uBlurStrength");
+        fogTimeLoc = GLES20.glGetUniformLocation(program, "uFogTime");
         screenQuad = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         screenQuad.put(new float[]{-1f,-1f, 1f,-1f, -1f,1f, 1f,1f}).position(0);
         posLoc = GLES20.glGetAttribLocation(program, "aPos");
@@ -238,6 +246,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
 
         updateExploredMemory();
+        GLES20.glUniform1f(fogTimeLoc, now / 1.0e9f);
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, sceneFbo);
         GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
