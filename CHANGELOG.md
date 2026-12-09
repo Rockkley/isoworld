@@ -59,3 +59,11 @@
 - Removed shadow rendering wherever the shadow is outside the live visibility area, preventing cast shadows and shadow silhouettes from showing in the blind zone.
 - Preserved the distance-blur slider, visibility masks, obstacle occlusion, and lightweight shader approach.
 - Android device visual and performance testing is still required.
+
+## 2026-12-09 — Darker fog and expanded city streets
+
+- Darkened both ends of the distance fog gradient while preserving the brighter near-player to darker distant transition.
+- Expanded the environment with eight additional low-rise city blocks, two crossing asphalt avenues, sidewalks, dashed lane markings, street lamps, trees and benches.
+- Added collision and line-of-sight blocking for the new buildings so they behave as solid city geometry rather than decorative props.
+- Kept the existing visibility cone, blind-zone shadow suppression, softened occlusion boundaries and blur-strength control.
+- Android build and physical-device performance/visual testing are required; the expanded scene adds draw calls.

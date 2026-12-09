@@ -126,6 +126,14 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " hit=hit || rayBlocked(q,vec3(-12.00,0.0,-2.00),vec3(-8.00,4.28,2.00)); " +
         " hit=hit || rayBlocked(q,vec3(8.00,0.0,4.00),vec3(12.00,4.28,8.00)); " +
         " hit=hit || rayBlocked(q,vec3(-10.00,0.0,12.00),vec3(-6.00,4.28,16.00)); " +
+        " hit=hit || rayBlocked(q,vec3(-32.50,0.0,-12.50),vec3(-27.50,6.0,-7.50)); " +
+        " hit=hit || rayBlocked(q,vec3(27.50,0.0,-12.50),vec3(32.50,6.0,-7.50)); " +
+        " hit=hit || rayBlocked(q,vec3(-32.50,0.0,7.50),vec3(-27.50,4.6,12.50)); " +
+        " hit=hit || rayBlocked(q,vec3(27.50,0.0,7.50),vec3(32.50,6.4,12.50)); " +
+        " hit=hit || rayBlocked(q,vec3(-12.50,0.0,-32.50),vec3(-7.50,5.6,-27.50)); " +
+        " hit=hit || rayBlocked(q,vec3(7.50,0.0,-32.50),vec3(12.50,4.8,-27.50)); " +
+        " hit=hit || rayBlocked(q,vec3(-12.50,0.0,27.50),vec3(-7.50,6.2,32.50)); " +
+        " hit=hit || rayBlocked(q,vec3(7.50,0.0,27.50),vec3(12.50,5.0,32.50)); " +
         " if(hit) blocked+=0.3333; } return blocked; } " +
         "float sunlightVisibility(vec3 p){ return 1.0; } " +
         "void main(){ if(uBuilding>0.5 && vNormal.y>0.72 && vWorldPos.y>1.55) discard; " +
@@ -166,7 +174,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float cloud=clamp(0.5+0.27*cloudA+0.16*cloudB+0.07*cloudC,0.0,1.0); " +
         " float fogAmount=1.0-visibility; " +
         " float fogWhiteness=1.0-smoothstep(7.0,34.0,dist); " +
-        " vec3 fogBase=mix(vec3(0.48,0.55,0.59),vec3(0.96,0.97,0.98),fogWhiteness); " +
+        " vec3 fogBase=mix(vec3(0.34,0.39,0.43),vec3(0.78,0.81,0.83),fogWhiteness); " +
         " vec3 fogColor=fogBase*(0.97+0.03*cloud); " +
         " color=mix(color,fogColor,clamp(fogAmount,0.0,1.0)); " +
         " float distanceMask=clamp((dist-2.5)/21.5,0.0,1.0); " +
@@ -325,9 +333,15 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private boolean hitsBuilding(float px, float pz) {
         float limit = BUILDING_HALF + PLAYER_CLEARANCE;
         if (Math.abs(px) < limit && Math.abs(pz) < limit) return true;
-        return Math.abs(px + 10.0f) < 2.6f && Math.abs(pz) < 2.6f
+        if (Math.abs(px + 10.0f) < 2.6f && Math.abs(pz) < 2.6f
             || Math.abs(px - 10.0f) < 2.6f && Math.abs(pz - 6.0f) < 2.6f
-            || Math.abs(px + 8.0f) < 2.6f && Math.abs(pz - 14.0f) < 2.6f;
+            || Math.abs(px + 8.0f) < 2.6f && Math.abs(pz - 14.0f) < 2.6f) return true;
+        float[] cityX = {-30f, 30f, -30f, 30f, -10f, 10f, -10f, 10f};
+        float[] cityZ = {-10f, -10f, 10f, 10f, -30f, -30f, 30f, 30f};
+        for (int i = 0; i < cityX.length; i++) {
+            if (Math.abs(px - cityX[i]) < 3.05f && Math.abs(pz - cityZ[i]) < 3.05f) return true;
+        }
+        return false;
     }
 
     private void drawWorld() {
@@ -349,7 +363,49 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             }
         }
 
-        // Sparse trees outside the paved area establish scale without clutter.
+        // Two crossing asphalt avenues expand the playable city beyond the central square.
+        for (int lane = -1; lane <= 1; lane += 2) {
+            float road = lane * 20f;
+            drawBox(road, -0.025f, 0f, 5.8f, 0.045f, 96f, 0.22f, 0.24f, 0.25f);
+            drawBox(0f, -0.024f, road, 96f, 0.045f, 5.8f, 0.22f, 0.24f, 0.25f);
+            drawBox(road - 3.25f, 0.005f, 0f, 0.85f, 0.07f, 96f, 0.53f, 0.52f, 0.47f);
+            drawBox(road + 3.25f, 0.005f, 0f, 0.85f, 0.07f, 96f, 0.53f, 0.52f, 0.47f);
+            drawBox(0f, 0.006f, road - 3.25f, 96f, 0.07f, 0.85f, 0.53f, 0.52f, 0.47f);
+            drawBox(0f, 0.006f, road + 3.25f, 96f, 0.07f, 0.85f, 0.53f, 0.52f, 0.47f);
+            for (int mark = -22; mark <= 22; mark += 4) {
+                drawBox(road, 0.012f, mark * 2f, 0.12f, 0.025f, 1.7f, 0.78f, 0.76f, 0.62f);
+                drawBox(mark * 2f, 0.012f, road, 1.7f, 0.025f, 0.12f, 0.78f, 0.76f, 0.62f);
+            }
+        }
+
+        // Additional city blocks: varied low-rise buildings on both sides of the avenues.
+        drawCityBlock(-30f, -10f, 4.8f, 0.62f, 0.49f, 0.39f);
+        drawCityBlock(30f, -10f, 5.6f, 0.48f, 0.58f, 0.65f);
+        drawCityBlock(-30f, 10f, 4.2f, 0.68f, 0.63f, 0.48f);
+        drawCityBlock(30f, 10f, 6.0f, 0.58f, 0.48f, 0.40f);
+        drawCityBlock(-10f, -30f, 5.2f, 0.48f, 0.62f, 0.51f);
+        drawCityBlock(10f, -30f, 4.4f, 0.65f, 0.54f, 0.42f);
+        drawCityBlock(-10f, 30f, 5.8f, 0.46f, 0.55f, 0.67f);
+        drawCityBlock(10f, 30f, 4.6f, 0.66f, 0.61f, 0.49f);
+
+        // Street furniture: lamps, benches and planted trees along the sidewalks.
+        for (int side = -1; side <= 1; side += 2) {
+            for (int p = -2; p <= 2; p++) {
+                float along = p * 16f;
+                float lx = side * 16.2f;
+                float lz = along;
+                drawBox(lx, 1.55f, lz, 0.16f, 3.1f, 0.16f, 0.20f, 0.22f, 0.23f);
+                drawBox(lx, 3.12f, lz, 0.72f, 0.18f, 0.72f, 0.88f, 0.82f, 0.57f);
+                float tx = side * 25f;
+                drawBox(tx, 0.8f, lz + 5f, 0.30f, 1.6f, 0.30f, 0.40f, 0.25f, 0.16f);
+                drawBox(tx, 2.0f, lz + 5f, 1.55f, 1.8f, 1.55f, 0.16f, 0.43f, 0.20f);
+                drawBox(tx + 0.16f, 2.7f, lz + 5f, 1.0f, 1.0f, 1.0f, 0.20f, 0.51f, 0.23f);
+                drawBox(side * 13.2f, 0.42f, lz + 1.5f, 1.5f, 0.12f, 0.48f, 0.40f, 0.25f, 0.14f);
+                drawBox(side * 13.2f, 0.68f, lz + 1.5f, 1.5f, 0.42f, 0.12f, 0.43f, 0.28f, 0.16f);
+            }
+        }
+
+        // Existing trees remain around the starting plaza.
         for (int i = -3; i <= 3; i++) {
             if (i == 0) continue;
             float tx = i * 4.8f;
@@ -357,6 +413,19 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             drawBox(tx, 1.85f, 5.7f, 1.45f, 1.65f, 1.45f, 0.17f, 0.48f, 0.22f);
             drawBox(tx + 0.18f, 2.55f, 5.7f, 1.0f, 1.0f, 1.0f, 0.21f, 0.56f, 0.25f);
         }
+    }
+
+    private void drawCityBlock(float px, float pz, float height, float r, float g, float b) {
+        drawBox(px, height * 0.5f, pz, 5.0f, height, 5.0f, r, g, b);
+        drawBox(px, height + 0.12f, pz, 5.3f, 0.24f, 5.3f, r * 0.62f, g * 0.62f, b * 0.62f);
+        // Recessed-looking facade panels and simple rooftop equipment.
+        for (int side = -1; side <= 1; side += 2) {
+            drawBox(px + side * 1.25f, 1.45f, pz - 2.53f, 0.82f, 0.92f, 0.08f, 0.25f, 0.48f, 0.55f);
+            drawBox(px + side * 1.25f, 1.45f, pz + 2.53f, 0.82f, 0.92f, 0.08f, 0.25f, 0.48f, 0.55f);
+            drawBox(px - 2.53f, 1.45f, pz + side * 1.25f, 0.08f, 0.92f, 0.82f, 0.25f, 0.48f, 0.55f);
+            drawBox(px + 2.53f, 1.45f, pz + side * 1.25f, 0.08f, 0.92f, 0.82f, 0.25f, 0.48f, 0.55f);
+        }
+        drawBox(px + 0.8f, height + 0.42f, pz + 0.6f, 0.9f, 0.36f, 0.7f, 0.35f, 0.36f, 0.34f);
     }
 
     private void drawSceneShadows() {
@@ -369,6 +438,13 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         drawBuildingShadow(-10f, 0f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
         drawBuildingShadow(10f, 6f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
         drawBuildingShadow(-8f, 14f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
+        float[] cityX = {-30f, 30f, -30f, 30f, -10f, 10f, -10f, 10f};
+        float[] cityZ = {-10f, -10f, 10f, 10f, -30f, -30f, 30f, 30f};
+        float[] cityH = {4.8f, 5.6f, 4.2f, 6.0f, 5.2f, 4.4f, 5.8f, 4.6f};
+        for (int i = 0; i < cityX.length; i++) {
+            drawBuildingShadow(cityX[i], cityZ[i], 2.5f, 2.5f, cityH[i],
+                dirX, dirZ, horizontal, vertical);
+        }
         for (int i = -3; i <= 3; i++) {
             if (i == 0) continue;
             float tx = i * 4.8f;
@@ -635,7 +711,19 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         return segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -BUILDING_HALF, 0f, -BUILDING_HALF, BUILDING_HALF, 4.5f, BUILDING_HALF)
             || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -12f, 0f, -2f, -8f, 3.8f, 2f)
             || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, 8f, 0f, 4f, 12f, 3.8f, 8f)
-            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -10f, 0f, 12f, -6f, 3.8f, 16f);
+            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -10f, 0f, 12f, -6f, 3.8f, 16f)
+            || cityBlockHits(ox, oz, tx, tz);
+    }
+
+    private boolean cityBlockHits(float ox, float oz, float tx, float tz) {
+        float[] cityX = {-30f, 30f, -30f, 30f, -10f, 10f, -10f, 10f};
+        float[] cityZ = {-10f, -10f, 10f, 10f, -30f, -30f, 30f, 30f};
+        for (int i = 0; i < cityX.length; i++) {
+            if (segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz,
+                cityX[i] - 2.5f, 0f, cityZ[i] - 2.5f,
+                cityX[i] + 2.5f, 6.5f, cityZ[i] + 2.5f)) return true;
+        }
+        return false;
     }
 
     private boolean segmentHitsBox(float ox, float oy, float oz, float tx, float ty, float tz,
