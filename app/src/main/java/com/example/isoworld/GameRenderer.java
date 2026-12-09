@@ -91,16 +91,12 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "void main(){ vec4 c=texture2D(uScene,vUv); " +
         "float distanceFactor=clamp(c.a,0.0,1.0); " +
         "distanceFactor=distanceFactor*distanceFactor*(3.0-2.0*distanceFactor); " +
-        "float radius=distanceFactor*uBlurStrength*12.0; " +
-        "vec2 d=uTexel*radius; vec3 sum=c.rgb*0.20; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x,0.0)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv-vec2(d.x,0.0)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv+vec2(0.0,d.y)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv-vec2(0.0,d.y)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x*0.707,d.y*0.707)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv-vec2(d.x*0.707,d.y*0.707)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x*0.707,-d.y*0.707)).rgb*0.10; " +
-        "sum+=texture2D(uScene,vUv-vec2(d.x*0.707,-d.y*0.707)).rgb*0.10; " +
+        "float radius=distanceFactor*uBlurStrength*8.0; " +
+        "vec2 d=uTexel*radius; vec3 sum=c.rgb*0.40; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x,0.0)).rgb*0.15; " +
+        "sum+=texture2D(uScene,vUv-vec2(d.x,0.0)).rgb*0.15; " +
+        "sum+=texture2D(uScene,vUv+vec2(0.0,d.y)).rgb*0.15; " +
+        "sum+=texture2D(uScene,vUv-vec2(0.0,d.y)).rgb*0.15; " +
         "gl_FragColor=vec4(mix(c.rgb,sum,distanceFactor*uBlurStrength),1.0); }";
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
@@ -120,21 +116,20 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " enterT=n; return f>0.0 && n<=f; } " +
         "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.012))) && all(lessThanEqual(p,mx+vec3(0.012))); } " +
         "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.965; } " +
-        "float buildingOccluded(vec3 p){ vec2 right=vec2(uForward.y,-uForward.x); float blocked=0.0; " +
-        " for(int i=0;i<3;i++){ vec3 q=p; if(i==1) q.xz+=right*0.24; else if(i==2) q.xz-=right*0.24; " +
-        " bool hit=rayBlocked(q,vec3(-2.40,0.0,-2.40),vec3(2.40,4.31,2.40)); " +
-        " hit=hit || rayBlocked(q,vec3(-12.00,0.0,-2.00),vec3(-8.00,4.28,2.00)); " +
-        " hit=hit || rayBlocked(q,vec3(8.00,0.0,4.00),vec3(12.00,4.28,8.00)); " +
-        " hit=hit || rayBlocked(q,vec3(-10.00,0.0,12.00),vec3(-6.00,4.28,16.00)); " +
-        " hit=hit || rayBlocked(q,vec3(-32.50,0.0,-12.50),vec3(-27.50,6.0,-7.50)); " +
-        " hit=hit || rayBlocked(q,vec3(27.50,0.0,-12.50),vec3(32.50,6.0,-7.50)); " +
-        " hit=hit || rayBlocked(q,vec3(-32.50,0.0,7.50),vec3(-27.50,4.6,12.50)); " +
-        " hit=hit || rayBlocked(q,vec3(27.50,0.0,7.50),vec3(32.50,6.4,12.50)); " +
-        " hit=hit || rayBlocked(q,vec3(-12.50,0.0,-32.50),vec3(-7.50,5.6,-27.50)); " +
-        " hit=hit || rayBlocked(q,vec3(7.50,0.0,-32.50),vec3(12.50,4.8,-27.50)); " +
-        " hit=hit || rayBlocked(q,vec3(-12.50,0.0,27.50),vec3(-7.50,6.2,32.50)); " +
-        " hit=hit || rayBlocked(q,vec3(7.50,0.0,27.50),vec3(12.50,5.0,32.50)); " +
-        " if(hit) blocked+=0.3333; } return blocked; } " +
+        "float buildingOccluded(vec3 p){ " +
+        " bool hit=rayBlocked(p,vec3(-2.40,0.0,-2.40),vec3(2.40,4.31,2.40)); " +
+        " hit=hit || rayBlocked(p,vec3(-12.00,0.0,-2.00),vec3(-8.00,4.28,2.00)); " +
+        " hit=hit || rayBlocked(p,vec3(8.00,0.0,4.00),vec3(12.00,4.28,8.00)); " +
+        " hit=hit || rayBlocked(p,vec3(-10.00,0.0,12.00),vec3(-6.00,3.8,16.00)); " +
+        " hit=hit || rayBlocked(p,vec3(-32.50,0.0,-12.50),vec3(-27.50,6.0,-7.50)); " +
+        " hit=hit || rayBlocked(p,vec3(27.50,0.0,-12.50),vec3(32.50,6.0,-7.50)); " +
+        " hit=hit || rayBlocked(p,vec3(-32.50,0.0,7.50),vec3(-27.50,4.6,12.50)); " +
+        " hit=hit || rayBlocked(p,vec3(27.50,0.0,7.50),vec3(32.50,6.4,12.50)); " +
+        " hit=hit || rayBlocked(p,vec3(-12.50,0.0,-32.50),vec3(-7.50,5.6,-27.50)); " +
+        " hit=hit || rayBlocked(p,vec3(7.50,0.0,-32.50),vec3(12.50,4.8,-27.50)); " +
+        " hit=hit || rayBlocked(p,vec3(-12.50,0.0,27.50),vec3(-7.50,6.2,32.50)); " +
+        " hit=hit || rayBlocked(p,vec3(7.50,0.0,27.50),vec3(12.50,5.0,32.50)); " +
+        " return hit?1.0:0.0; } " +
         "float sunlightVisibility(vec3 p){ return 1.0; } " +
         "void main(){ if(uBuilding>0.5 && vNormal.y>0.72 && vWorldPos.y>1.55) discard; " +
         " if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
@@ -348,9 +343,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private void drawWorld() {
         // Small ground tiles allow line-of-sight checks without hiding
         // large visible areas together with a single occluded tile center.
-        for (int gx = -24; gx <= 24; gx++) {
-            for (int gz = -24; gz <= 24; gz++) {
-                drawBox(gx * 2f, -0.28f, gz * 2f, 2f, 0.45f, 2f,
+        for (int gx = -12; gx <= 12; gx++) {
+            for (int gz = -12; gz <= 12; gz++) {
+                drawBox(gx * 4f, -0.28f, gz * 4f, 4f, 0.45f, 4f,
                     0.34f, 0.58f, 0.37f);
             }
         }
@@ -358,9 +353,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         // Build the paved square from small tiles for precise occlusion.
         for (int gx = -6; gx <= 6; gx++) {
             for (int gz = -6; gz <= 6; gz++) {
-                drawBox(gx, -0.015f, gz, 1f, 0.08f, 1f, 0.68f, 0.66f, 0.59f);
-                drawBox(gx, 0.035f, gz, 0.96f, 0.025f, 0.96f,
-                    0.75f, 0.73f, 0.66f);
+                drawBox(gx, -0.015f, gz, 1f, 0.08f, 1f, 0.72f, 0.70f, 0.63f);
             }
         }
 
@@ -667,7 +660,17 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         drawBox(px + 1.25f, 1.45f, pz - sx * 0.501f, 0.75f, 0.9f, 0.08f, 0.78f, 0.84f, 0.76f);
     }
 
+    private long lastMemoryUpdate = 0L;
+    private float lastMemoryX = Float.NaN, lastMemoryZ = Float.NaN, lastMemoryHeading = Float.NaN;
+
     private void updateExploredMemory() {
+        long now = System.nanoTime();
+        float movedX = x - lastMemoryX, movedZ = z - lastMemoryZ;
+        float turned = Math.abs(wrap(heading - lastMemoryHeading));
+        if (lastMemoryUpdate != 0L && now - lastMemoryUpdate < 180_000_000L
+                && movedX * movedX + movedZ * movedZ < 0.16f && turned < 0.10f) return;
+        lastMemoryUpdate = now;
+        lastMemoryX = x; lastMemoryZ = z; lastMemoryHeading = heading;
         // Remember only ground cells inside the forward 180-degree view cone.
         // The mask persists between frames, so previously seen geometry remains
         // as a dim silhouette after it leaves the live visibility cone.

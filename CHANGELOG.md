@@ -74,3 +74,13 @@
 - The edge fog activates progressively with world distance, using the same distance thresholds and fog color gradient as the existing visibility fog so both transitions stay synchronized.
 - Kept nearby geometry and the player clear; the effect adds only a few fragment-shader calculations and no extra draw calls or texture samples.
 - Android build and physical-device visual/performance testing are required.
+
+
+## 2026-12-09 — Renderer performance optimization
+
+- Reduced world-ground draw calls from 2,401 to 625 using larger ground tiles; visibility and obstacle occlusion remain evaluated per fragment.
+- Removed the redundant second draw layer from each plaza tile, reducing another 169 draw calls.
+- Reduced distance-blur post-processing from nine texture samples per pixel to five and lowered its maximum radius to reduce GPU bandwidth and shader work.
+- Reduced obstacle-occlusion ray checks from three offset rays to one central ray per fragment; occlusion edges may be less feathered.
+- Throttled explored-memory scans and texture uploads while the player is stationary or has moved/turned only slightly.
+- Android device performance and visual regression testing are still required.
