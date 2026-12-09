@@ -34,6 +34,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private int postProgram, sceneFbo, sceneTexture, sceneDepth, surfaceWidth, surfaceHeight;
     private int blurStrengthLoc, fogTimeLoc;
     private volatile float blurStrength = 0.65f;
+    private float fogTime = 0f;
     private FloatBuffer screenQuad;
     private boolean drawingShadow = false;
     private float shadowCenterX, shadowCenterZ, shadowAxisX, shadowAxisZ, shadowRadiusX, shadowRadiusZ;
@@ -139,9 +140,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float facing=dot(delta/max(dist,0.001),uForward); " +
         " float live=smoothstep(-0.18,0.18,facing); " +
         " live*=1.0-smoothstep(30.0,38.0,dist); " +
-        " float visibility=live; visibility=mix(visibility,1.0,uPlayer); " +
+        " float visibility=live; " +
         " float occlusion=buildingOccluded(vWorldPos); " +
         " visibility*=1.0-smoothstep(0.12,0.88,occlusion); " +
+        " visibility=mix(visibility,1.0,uPlayer); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
         " float sunVis=1.0; " +
         " float lighting=0.24+0.76*diffuse; lighting*=mix(0.42,1.0,sunVis); " +
@@ -246,7 +248,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0);
 
         updateExploredMemory();
-        GLES20.glUniform1f(fogTimeLoc, now / 1.0e9f);
+        fogTime = now / 1.0e9f;
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, sceneFbo);
         GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
@@ -438,6 +440,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         vb.put(tri).position(0);nb.put(triN).position(0);ab.put(triA).position(0);
         Matrix.setIdentityM(model,0);Matrix.multiplyMM(mvp,0,vp,0,model,0);
         GLES20.glUseProgram(program);
+        GLES20.glUniform1f(fogTimeLoc, fogTime);
         GLES20.glUniformMatrix4fv(mvpLoc,1,false,mvp,0);
         GLES20.glUniformMatrix4fv(modelLoc,1,false,model,0);
         GLES20.glUniform3f(eyeLoc,x,1.45f,z);
