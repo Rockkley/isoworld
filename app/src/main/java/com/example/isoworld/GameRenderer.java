@@ -32,9 +32,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, buildingLoc, shadowLoc, shadowPolygonLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
     private int postProgram, sceneFbo, sceneTexture, sceneDepth, surfaceWidth, surfaceHeight;
-    private int blurStrengthLoc, fogTimeLoc, viewportLoc, lightStrengthLoc;
+    private int blurStrengthLoc, fogTimeLoc, viewportLoc;
     private volatile float blurStrength = 0.65f;
-    private volatile float lightStrength = 0.65f;
     private float fogTime = 0f;
     private FloatBuffer screenQuad;
     private boolean drawingShadow = false;
@@ -103,7 +102,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; uniform float uBuilding; " +
-        "uniform float uLightStrength; uniform float uShadow; uniform float uShadowPolygon; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; uniform float uFogTime; uniform vec2 uViewport; " +
+        "uniform float uShadow; uniform float uShadowPolygon; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; uniform float uFogTime; uniform vec2 uViewport; " +
         "varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
         "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
         " if(abs(dir)<0.0001) return origin>=mn && origin<=mx; " +
@@ -169,7 +168,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float cloudC=sin(vWorldPos.x*0.075+vWorldPos.z*-0.09+uFogTime*0.09); " +
         " float cloud=clamp(0.5+0.27*cloudA+0.16*cloudB+0.07*cloudC,0.0,1.0); " +
         " float fogAmount=1.0-visibility; vec2 screenUv=gl_FragCoord.xy/max(uViewport,vec2(1.0)); float edgeDistance=min(min(screenUv.x,1.0-screenUv.x),min(screenUv.y,1.0-screenUv.y)); float edgeBand=1.0-smoothstep(0.025,0.22,edgeDistance); float farEdgeFog=edgeBand*smoothstep(18.0,34.0,dist)*(1.0-uPlayer)*0.88; fogAmount=max(fogAmount,farEdgeFog); " +
-        " color=mix(color,vec3(0.025,0.032,0.040),clamp(fogAmount*uLightStrength,0.0,1.0)); " +
+        " float fogWhiteness=1.0-smoothstep(7.0,34.0,dist); " +
+        " vec3 fogBase=mix(vec3(0.34,0.39,0.43),vec3(0.78,0.81,0.83),fogWhiteness); " +
+        " vec3 fogColor=fogBase*(0.97+0.03*cloud); " +
+        " color=mix(color,fogColor,clamp(fogAmount,0.0,1.0)); " +
         " float distanceMask=clamp((dist-2.5)/21.5,0.0,1.0); " +
         " gl_FragColor=vec4(color,distanceMask); }";
 
@@ -183,7 +185,6 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         blurStrengthLoc = GLES20.glGetUniformLocation(postProgram, "uBlurStrength");
         fogTimeLoc = GLES20.glGetUniformLocation(program, "uFogTime");
         viewportLoc = GLES20.glGetUniformLocation(program, "uViewport");
-        lightStrengthLoc = GLES20.glGetUniformLocation(program, "uLightStrength");
         screenQuad = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         screenQuad.put(new float[]{-1f,-1f, 1f,-1f, -1f,1f, 1f,1f}).position(0);
         posLoc = GLES20.glGetAttribLocation(program, "aPos");
@@ -819,7 +820,6 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform1i(memoryLoc, 0);
         GLES20.glUniform1f(playerLoc, drawingPlayer ? 1f : 0f);
         GLES20.glUniform2f(viewportLoc, surfaceWidth, surfaceHeight);
-        GLES20.glUniform1f(lightStrengthLoc, lightStrength);
         GLES20.glUniform1f(buildingLoc, drawingBuilding ? 1f : 0f);
         GLES20.glUniform1f(shadowLoc, drawingShadow ? 1f : 0f);
         GLES20.glUniform1f(shadowPolygonLoc, 0f);
@@ -839,7 +839,6 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     void setSunAngle(float degrees) { sunAngle = degrees; }
     void setBlurStrength(float value) { blurStrength = Math.max(0f, Math.min(1f, value)); }
-    void setLightStrength(float value) { lightStrength = Math.max(0f, Math.min(1f, value)); }
 
     void rotateBy(float delta) {
         targetCameraYaw += delta;

@@ -99,3 +99,10 @@
 - Renamed the control to “ЗАТЕМНЕНИЕ” and set its default intensity to 65%; the slider remains independent of distance blur.
 - Kept the existing shader mask, soft transitions, draw-call count and texture-sample count unchanged.
 - Android build and physical-device visual/performance testing are required.
+
+## 2026-12-09 — Restore gradient fog build as current version
+
+- Restored the rendering and settings source files to the gradient-fog implementation from build #119 (commit `a3ee9b9`).
+- Removed the later uniform brightening and darkening filter changes from the active game source; retained the distance-based blur and renderer performance optimizations.
+- Kept this rollback as a new forward commit on `feature/distance-blur-v2`; the protected `main` branch was not changed.
+- Android CI build and physical-device visual/performance testing are required.
