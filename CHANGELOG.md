@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-09 — Drive blind-zone fog from the actual night factor
+
+- Removed the indirect daylight reconstruction from the sun-direction vector.
+- Added a dedicated shader uniform carrying the exact `nightFactor` calculated by the five-minute day/night cycle.
+- The blind-zone fog now interpolates directly between full daytime brightness and the configured night dimming; no extra draw calls, texture samples, or per-frame calculations were added.
+- Android CI build and physical-device visual verification are required.
+
 ## 2026-12-09 — Distance-based blur control
 
 - Refined the blur falloff: the area close to the character stays sharp, while blur ramps up smoothly over distance.
