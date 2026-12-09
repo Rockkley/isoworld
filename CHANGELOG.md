@@ -67,3 +67,10 @@
 - Added collision and line-of-sight blocking for the new buildings so they behave as solid city geometry rather than decorative props.
 - Kept the existing visibility cone, blind-zone shadow suppression, softened occlusion boundaries and blur-strength control.
 - Android build and physical-device performance/visual testing are required; the expanded scene adds draw calls.
+
+## 2026-12-09 — Distance-synchronized screen-edge fog
+
+- Added a soft fog gradient along the outer screen edges, strongest near the corners and fading smoothly toward the center.
+- The edge fog activates progressively with world distance, using the same distance thresholds and fog color gradient as the existing visibility fog so both transitions stay synchronized.
+- Kept nearby geometry and the player clear; the effect adds only a few fragment-shader calculations and no extra draw calls or texture samples.
+- Android build and physical-device visual/performance testing are required.
