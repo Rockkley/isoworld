@@ -10,4 +10,4 @@
 - Replaced more than two thousand per-frame ground-tile draw calls with a small number of large ground meshes to reduce movement stutter.
 - Kept the existing isometric camera, movement, turn controls, character, and demonstration buildings.
 - Added this changelog because the baseline revision did not contain one.
-- Build and on-device visual/performance validation are pending; shader and rendering behavior must still be tested on the target Android device.
+- Android CI build completed successfully for the rewrite commit; runtime shader behavior, visual quality and frame time still require testing on the target Android device.
