@@ -174,7 +174,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float fogAmount=1.0-visibility; vec2 screenUv=gl_FragCoord.xy/max(uViewport,vec2(1.0)); float edgeDistance=min(min(screenUv.x,1.0-screenUv.x),min(screenUv.y,1.0-screenUv.y)); float edgeBand=1.0-smoothstep(0.025,0.22,edgeDistance); float farEdgeFog=edgeBand*smoothstep(18.0,34.0,dist)*(1.0-uPlayer)*0.88; fogAmount=max(fogAmount,farEdgeFog); " +
         " float fogWhiteness=1.0-smoothstep(7.0,34.0,dist); " +
         " vec3 fogBase=mix(vec3(0.34,0.39,0.43),vec3(0.78,0.81,0.83),fogWhiteness); " +
-        " vec3 fogColor=fogBase*(0.97+0.03*cloud); " +
+        " float fogDaylight=clamp((uSunDirection.y-0.12)/0.78,0.0,1.0); " +
+        " float fogNightDim=mix(0.48,1.0,fogDaylight); " +
+        " vec3 fogColor=fogBase*(0.97+0.03*cloud)*fogNightDim; " +
         " color=mix(color,fogColor,clamp(fogAmount,0.0,1.0)); " +
         " float distanceMask=clamp((dist-2.5)/21.5,0.0,1.0); " +
         " gl_FragColor=vec4(color,distanceMask); }";
