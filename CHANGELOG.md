@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-09 — Near-black blind-zone fog at night
+
+- Replaced the previous 48% minimum fog brightness with a direct transition from the existing daytime fog colors to a near-black blue-black at full night.
+- Kept the same `nightFactor` source and smooth five-minute day/night interpolation; no extra draw calls, texture samples, or per-frame calculations were added.
+- Android CI build and physical-device visual verification are required.
+
 ## 2026-12-09 — Drive blind-zone fog from the actual night factor
 
 - Removed the indirect daylight reconstruction from the sun-direction vector.
