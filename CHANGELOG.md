@@ -14,3 +14,11 @@
 - Build/runtime verification is pending.
 
 - Triggered a fresh Android CI build for the refined distance-blur implementation.
+
+## 2026-12-09 — Animated visibility fog
+
+- Replaced the black visibility mask with a cool gray fog blend, preserving scene geometry instead of multiplying hidden colors toward black.
+- Added slow, layered world-space cloud motion so fog subtly drifts and changes density over time while following the player's moving visibility boundary.
+- Kept the fog boundary soft through the existing visibility and occlusion falloffs; explicitly keep the player fully clear of fog.
+- Preserved the distance-based blur control and its existing 0–100% behavior.
+- Physical-device visual and performance testing is still required.
