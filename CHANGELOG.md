@@ -114,3 +114,10 @@
 - Increased building-shadow opacity and added moving cars on both crossing avenues.
 - Street-lamp heads brighten at night and return to their daytime appearance during daylight.
 - Android CI build and physical-device visual, performance and gameplay testing are required.
+
+## 2026-12-09 — Day/night lighting for the blind zone
+
+- Linked the existing distance-based blind-zone fog brightness to the same daylight value used by scene lighting.
+- Kept the near-to-far fog color gradient and animated cloud variation; the entire fog transitions smoothly from full daytime brightness to a darker blue-gray tone at night.
+- Reused the existing sun-direction uniform, adding no draw calls, texture samples, or new per-frame data transfers.
+- Android CI build and physical-device visual/performance testing are required.
