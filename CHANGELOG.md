@@ -51,3 +51,11 @@
 - Kept the existing visibility/occlusion masks, subtle animated fog movement, obstacle-edge feathering, and distance-blur slider unchanged.
 - Used a simple smoothstep color interpolation in the existing fragment shader; no extra texture samples, ray tests, or procedural noise were added.
 - Android device visual and performance testing is still required.
+
+## 2026-12-09 — Near-player white fog and complete blind-zone masking
+
+- Reversed the hidden-area gradient: fog is near-white close to the player and transitions to cool gray farther away.
+- Removed animated density modulation from fog opacity so hidden geometry cannot leak through as faint outlines; animation remains limited to subtle fog color variation.
+- Removed shadow rendering wherever the shadow is outside the live visibility area, preventing cast shadows and shadow silhouettes from showing in the blind zone.
+- Preserved the distance-blur slider, visibility masks, obstacle occlusion, and lightweight shader approach.
+- Android device visual and performance testing is still required.

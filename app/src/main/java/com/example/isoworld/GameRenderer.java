@@ -145,7 +145,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float shadowCloud=sin(vWorldPos.x*0.19+vWorldPos.z*0.13+uFogTime*0.20); " +
         " shadowFog=clamp(shadowFog*(0.96+0.04*shadowCloud),0.0,1.0); " +
         " vec3 shadowColor=mix(vec3(0.055,0.070,0.060),vec3(0.38,0.45,0.49),shadowFog*0.72); " +
-        " alpha*=mix(1.0,0.62,shadowFog); " +
+        " alpha*=shadowLive; " +
         " gl_FragColor=vec4(shadowColor,alpha); return; } " +
         " vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
         " float facing=dot(delta/max(dist,0.001),uForward); " +
@@ -164,8 +164,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float cloudB=sin(vWorldPos.x*-0.11+vWorldPos.z*0.23-uFogTime*0.14); " +
         " float cloudC=sin(vWorldPos.x*0.075+vWorldPos.z*-0.09+uFogTime*0.09); " +
         " float cloud=clamp(0.5+0.27*cloudA+0.16*cloudB+0.07*cloudC,0.0,1.0); " +
-        " float fogAmount=(1.0-visibility)*(0.90+0.10*cloud); " +
-        " float fogWhiteness=smoothstep(7.0,34.0,dist); " +
+        " float fogAmount=1.0-visibility; " +
+        " float fogWhiteness=1.0-smoothstep(7.0,34.0,dist); " +
         " vec3 fogBase=mix(vec3(0.48,0.55,0.59),vec3(0.96,0.97,0.98),fogWhiteness); " +
         " vec3 fogColor=fogBase*(0.97+0.03*cloud); " +
         " color=mix(color,fogColor,clamp(fogAmount,0.0,1.0)); " +
