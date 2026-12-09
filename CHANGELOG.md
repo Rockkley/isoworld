@@ -29,3 +29,10 @@
 - Softened shadow silhouettes and kept object-cast shadows perceptible inside the gray fog by blending them toward the fog color rather than allowing the fog to erase them.
 - Preserved animated fog motion and the distance-blur slider.
 - Android device visual/performance testing is still required.
+
+## 2026-12-09 — Smoke-shaped visibility boundary
+
+- Replaced the uniformly softened visibility contour with animated, multi-scale procedural smoke noise and domain warping.
+- Added irregular billowing wisps to the forward-cone and distance boundaries, plus subtle breakup around occlusion edges; fog remains filled behind the edge rather than becoming transparent holes.
+- Applied the same drifting boundary field to shadow visibility so silhouettes remain coherent inside the fog.
+- Preserved the gray fog interior, object shadows, and distance-blur slider. Shader cost and visual quality require Android-device testing.
