@@ -22,3 +22,10 @@
 - Kept the fog boundary soft through the existing visibility and occlusion falloffs; explicitly keep the player fully clear of fog.
 - Preserved the distance-based blur control and its existing 0–100% behavior.
 - Physical-device visual and performance testing is still required.
+
+## 2026-12-08 — Softer fog boundary and visible shadows
+
+- Widened the visibility transition and distance fade to remove the hard-looking edge around the fogged area.
+- Softened shadow silhouettes and kept object-cast shadows perceptible inside the gray fog by blending them toward the fog color rather than allowing the fog to erase them.
+- Preserved animated fog motion and the distance-blur slider.
+- Android device visual/performance testing is still required.
