@@ -78,6 +78,26 @@ public class MainActivity extends Activity {
             @Override public void onStopTrackingTouch(SeekBar bar) {}
         });
         sunPanel.addView(sunSlider, new LinearLayout.LayoutParams(dp(220), dp(34)));
+        TextView blurLabel = new TextView(this);
+        blurLabel.setText("РАЗМЫТИЕ · 65%");
+        blurLabel.setTextColor(Color.WHITE);
+        blurLabel.setTextSize(10);
+        blurLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        blurLabel.setGravity(Gravity.CENTER);
+        sunPanel.addView(blurLabel, new LinearLayout.LayoutParams(-1, dp(18)));
+        SeekBar blurSlider = new SeekBar(this);
+        blurSlider.setMax(100);
+        blurSlider.setProgress(65);
+        blurSlider.setContentDescription("Сила размытия вдали от персонажа");
+        blurSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                game.setBlurStrength(value / 100f);
+                blurLabel.setText("РАЗМЫТИЕ · " + value + "%");
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        sunPanel.addView(blurSlider, new LinearLayout.LayoutParams(dp(220), dp(34)));
         FrameLayout.LayoutParams sunLp = new FrameLayout.LayoutParams(
             dp(260), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         sunLp.bottomMargin = dp(16);

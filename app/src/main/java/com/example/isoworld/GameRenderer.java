@@ -32,6 +32,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, buildingLoc, shadowLoc, shadowPolygonLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
     private int postProgram, sceneFbo, sceneTexture, sceneDepth, surfaceWidth, surfaceHeight;
+    private int blurStrengthLoc;
+    private volatile float blurStrength = 0.65f;
     private FloatBuffer screenQuad;
     private boolean drawingShadow = false;
     private float shadowCenterX, shadowCenterZ, shadowAxisX, shadowAxisZ, shadowRadiusX, shadowRadiusZ;
@@ -83,14 +85,20 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private static final String POST_VS =
         "attribute vec2 aPosition; varying vec2 vUv; void main(){ vUv=aPosition*0.5+0.5; gl_Position=vec4(aPosition,0.0,1.0); }";
     private static final String POST_FS =
-        "precision mediump float; uniform sampler2D uScene; uniform vec2 uTexel; varying vec2 vUv; " +
-        "void main(){ vec4 c=texture2D(uScene,vUv); float r=smoothstep(0.12,0.92,c.a)*2.15; " +
-        "vec2 d=uTexel*r; vec3 sum=c.rgb*0.24; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x,0.0)).rgb*0.19; " +
-        "sum+=texture2D(uScene,vUv-vec2(d.x,0.0)).rgb*0.19; " +
-        "sum+=texture2D(uScene,vUv+vec2(0.0,d.y)).rgb*0.19; " +
-        "sum+=texture2D(uScene,vUv-vec2(0.0,d.y)).rgb*0.19; " +
-        "gl_FragColor=vec4(mix(c.rgb,sum,smoothstep(0.16,0.90,c.a)),1.0); }";
+        "precision mediump float; uniform sampler2D uScene; uniform vec2 uTexel; " +
+        "uniform float uBlurStrength; varying vec2 vUv; " +
+        "void main(){ vec4 c=texture2D(uScene,vUv); " +
+        "float radius=clamp(c.a,0.0,1.0)*uBlurStrength*3.0; " +
+        "vec2 d=uTexel*radius; vec3 sum=c.rgb*0.28; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x,0.0)).rgb*0.18; " +
+        "sum+=texture2D(uScene,vUv-vec2(d.x,0.0)).rgb*0.18; " +
+        "sum+=texture2D(uScene,vUv+vec2(0.0,d.y)).rgb*0.18; " +
+        "sum+=texture2D(uScene,vUv-vec2(0.0,d.y)).rgb*0.18; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x*0.72,d.y*0.72)).rgb*0.05; " +
+        "sum+=texture2D(uScene,vUv-vec2(d.x*0.72,d.y*0.72)).rgb*0.05; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x*0.72,-d.y*0.72)).rgb*0.05; " +
+        "sum+=texture2D(uScene,vUv-vec2(d.x*0.72,-d.y*0.72)).rgb*0.05; " +
+        "gl_FragColor=vec4(mix(c.rgb,sum,clamp(c.a*uBlurStrength,0.0,1.0)),1.0); }";
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
@@ -147,6 +155,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
         program = link(VS, FS);
         postProgram = link(POST_VS, POST_FS);
+        blurStrengthLoc = GLES20.glGetUniformLocation(postProgram, "uBlurStrength");
         screenQuad = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         screenQuad.put(new float[]{-1f,-1f, 1f,-1f, -1f,1f, 1f,1f}).position(0);
         posLoc = GLES20.glGetAttribLocation(program, "aPos");
@@ -247,6 +256,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, sceneTexture);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(postProgram, "uScene"), 0);
+        GLES20.glUniform1f(blurStrengthLoc, blurStrength);
         GLES20.glUniform2f(GLES20.glGetUniformLocation(postProgram, "uTexel"),
             1f / Math.max(1, surfaceWidth), 1f / Math.max(1, surfaceHeight));
         GLES20.glEnableVertexAttribArray(postPos);
@@ -708,6 +718,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     }
 
     void setSunAngle(float degrees) { sunAngle = degrees; }
+    void setBlurStrength(float value) { blurStrength = Math.max(0f, Math.min(1f, value)); }
 
     void rotateBy(float delta) {
         targetCameraYaw += delta;
