@@ -12,3 +12,5 @@
 - Routed the slider value through GameView to the renderer and post-process shader.
 - Kept the stable baseline commit unchanged; this work is isolated on feature/distance-blur-v2.
 - Build/runtime verification is pending.
+
+- Triggered a fresh Android CI build for the refined distance-blur implementation.
