@@ -165,7 +165,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float cloudC=sin(vWorldPos.x*0.075+vWorldPos.z*-0.09+uFogTime*0.09); " +
         " float cloud=clamp(0.5+0.27*cloudA+0.16*cloudB+0.07*cloudC,0.0,1.0); " +
         " float fogAmount=(1.0-visibility)*(0.90+0.10*cloud); " +
-        " vec3 fogColor=vec3(0.48,0.55,0.59)*(0.97+0.03*cloud); " +
+        " float fogWhiteness=smoothstep(7.0,34.0,dist); " +
+        " vec3 fogBase=mix(vec3(0.48,0.55,0.59),vec3(0.96,0.97,0.98),fogWhiteness); " +
+        " vec3 fogColor=fogBase*(0.97+0.03*cloud); " +
         " color=mix(color,fogColor,clamp(fogAmount,0.0,1.0)); " +
         " float distanceMask=clamp((dist-2.5)/21.5,0.0,1.0); " +
         " gl_FragColor=vec4(color,distanceMask); }";

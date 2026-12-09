@@ -44,3 +44,10 @@
 - Increased spacing between the three existing occlusion rays to widen their coverage transition, then applied a continuous smoothstep to the occlusion coverage for softer darkening boundaries.
 - Applied the same feathered occlusion transition to shadow rendering; preserved the regular visibility cone, gray fog, and distance-blur slider.
 - Android device performance and visual quality still require on-device testing.
+
+## 2026-12-09 — Distance-based white fog gradient
+
+- Changed the hidden-area fog from a uniform cool gray to a distance-based gradient: gray near the player, gradually becoming near-white farther away.
+- Kept the existing visibility/occlusion masks, subtle animated fog movement, obstacle-edge feathering, and distance-blur slider unchanged.
+- Used a simple smoothstep color interpolation in the existing fragment shader; no extra texture samples, ray tests, or procedural noise were added.
+- Android device visual and performance testing is still required.
