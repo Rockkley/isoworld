@@ -106,3 +106,11 @@
 - Removed the later uniform brightening and darkening filter changes from the active game source; retained the distance-based blur and renderer performance optimizations.
 - Kept this rollback as a new forward commit on `feature/distance-blur-v2`; the protected `main` branch was not changed.
 - Android CI build and physical-device visual/performance testing are required.
+
+## 2026-12-09 — Five-minute day/night cycle, traffic and fixed visual settings
+
+- Removed the sun-angle and blur-strength controls; distant blur is fixed at 100%.
+- Added a repeating five-minute day/night cycle that moves the sun and changes daylight intensity and shadow direction/length.
+- Increased building-shadow opacity and added moving cars on both crossing avenues.
+- Street-lamp heads brighten at night and return to their daytime appearance during daylight.
+- Android CI build and physical-device visual, performance and gameplay testing are required.

@@ -33,14 +33,17 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, buildingLoc, shadowLoc, shadowPolygonLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
     private int postProgram, sceneFbo, sceneTexture, sceneDepth, surfaceWidth, surfaceHeight;
     private int blurStrengthLoc, fogTimeLoc, viewportLoc;
-    private volatile float blurStrength = 0.65f;
+    private volatile float blurStrength = 1.0f;
     private float fogTime = 0f;
+    private float dayPhase = 0.25f;
+    private float nightFactor = 0f;
+    private float carClock = 0f;
     private FloatBuffer screenQuad;
     private boolean drawingShadow = false;
     private float shadowCenterX, shadowCenterZ, shadowAxisX, shadowAxisZ, shadowRadiusX, shadowRadiusZ;
     private boolean drawingPlayer = false;
     private boolean drawingBuilding = false;
-    private volatile float sunAngle = 225f;
+    private volatile float sunAngle = 0f;
     private static final int MEMORY_SIZE = 256;
     private static final float MEMORY_WORLD_SIZE = 96.0f;
     private final byte[] explored = new byte[MEMORY_SIZE * MEMORY_SIZE];
@@ -160,7 +163,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " visibility=mix(visibility,1.0,uPlayer); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
         " float sunVis=1.0; " +
-        " float lighting=0.24+0.76*diffuse; lighting*=mix(0.42,1.0,sunVis); " +
+        " float daylight=clamp((uSunDirection.y-0.12)/0.78,0.0,1.0); " +
+        " float lighting=0.10+0.90*diffuse; lighting*=mix(0.24,1.0,daylight); " +
         " vec3 V=normalize(uEye-vWorldPos); float rim=pow(1.0-abs(dot(N,V)),3.0); " +
         " vec3 color=uColor.rgb*lighting; color+=vec3(0.035,0.045,0.055)*rim; " +
         " float cloudA=sin(vWorldPos.x*0.19+vWorldPos.z*0.13+uFogTime*0.20); " +
@@ -244,6 +248,13 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         float blend = Math.min(1f, dt * 8.5f);
         cameraYaw += wrap(targetCameraYaw - cameraYaw) * blend;
         heading += wrap(targetHeading - heading) * blend;
+        dayPhase = ((now / 1.0e9f) % 300.0f) / 300.0f;
+        float solar = (float)Math.sin((dayPhase - 0.25f) * 2f * PI);
+        float daylight = Math.max(0f, solar);
+        daylight = daylight * daylight * (3f - 2f * daylight);
+        nightFactor = 1f - daylight;
+        sunAngle = dayPhase * 360f;
+        carClock += dt;
         if (move != 0) {
             float speed = 3.0f;
             int direction = faceCamera ? -move : move;
@@ -272,6 +283,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glClearColor(0.72f, 0.82f, 0.88f, 0f);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         drawWorld();
+        drawTraffic();
         drawSceneShadows();
         drawBuilding();
         drawTestBuildings();
@@ -390,6 +402,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
                 float lz = along;
                 drawBox(lx, 1.55f, lz, 0.16f, 3.1f, 0.16f, 0.20f, 0.22f, 0.23f);
                 drawBox(lx, 3.12f, lz, 0.72f, 0.18f, 0.72f, 0.88f, 0.82f, 0.57f);
+                drawBox(lx, 3.12f, lz, 0.42f, 0.10f, 0.42f,
+                    0.92f, 0.66f + 0.28f * nightFactor, 0.24f + 0.58f * nightFactor);
                 float tx = side * 25f;
                 drawBox(tx, 0.8f, lz + 5f, 0.30f, 1.6f, 0.30f, 0.40f, 0.25f, 0.16f);
                 drawBox(tx, 2.0f, lz + 5f, 1.55f, 1.8f, 1.55f, 0.16f, 0.43f, 0.20f);
@@ -407,6 +421,31 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             drawBox(tx, 1.85f, 5.7f, 1.45f, 1.65f, 1.45f, 0.17f, 0.48f, 0.22f);
             drawBox(tx + 0.18f, 2.55f, 5.7f, 1.0f, 1.0f, 1.0f, 0.21f, 0.56f, 0.25f);
         }
+    }
+
+    private void drawTraffic() {
+        // Four cars circulate along both crossing avenues in both directions.
+        for (int i = 0; i < 4; i++) {
+            float phase = (carClock * (i % 2 == 0 ? 3.2f : -2.8f) + i * 23.5f) % 96f;
+            if (phase < 0f) phase += 96f;
+            float lane = i % 2 == 0 ? -1.35f : 1.35f;
+            drawCar((i < 2 ? -20f : 20f) + lane, phase - 48f, i);
+            drawCar(phase - 48f, (i < 2 ? 20f : -20f) + lane, i + 4);
+        }
+    }
+
+    private void drawCar(float px, float pz, int variant) {
+        float[][] paint = {{0.72f,0.16f,0.12f},{0.16f,0.28f,0.66f},{0.78f,0.72f,0.58f},{0.16f,0.18f,0.20f}};
+        float[] c = paint[variant % paint.length];
+        drawBox(px, 0.34f, pz, 1.45f, 0.48f, 2.65f, c[0], c[1], c[2]);
+        drawBox(px, 0.68f, pz - 0.12f, 1.12f, 0.42f, 1.30f, 0.18f, 0.29f, 0.34f);
+        drawBox(px - 0.54f, 0.20f, pz - 0.82f, 0.10f, 0.16f, 0.36f, 0.08f, 0.08f, 0.08f);
+        drawBox(px + 0.54f, 0.20f, pz - 0.82f, 0.10f, 0.16f, 0.36f, 0.08f, 0.08f, 0.08f);
+        drawBox(px - 0.54f, 0.20f, pz + 0.82f, 0.10f, 0.16f, 0.36f, 0.08f, 0.08f, 0.08f);
+        drawBox(px + 0.54f, 0.20f, pz + 0.82f, 0.10f, 0.16f, 0.36f, 0.08f, 0.08f, 0.08f);
+        float headlight = 0.55f + nightFactor * 0.35f;
+        drawBox(px - 0.48f, 0.39f, pz - 1.34f, 0.22f, 0.12f, 0.035f, headlight, headlight, 0.72f);
+        drawBox(px + 0.48f, 0.39f, pz - 1.34f, 0.22f, 0.12f, 0.035f, headlight, headlight, 0.72f);
     }
 
     private void drawCityBlock(float px, float pz, float height, float r, float g, float b) {
@@ -427,7 +466,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         float dirX = -(float)Math.cos(angle);
         float dirZ = -(float)Math.sin(angle);
         float horizontal = 0.68f;
-        float vertical = 0.72f;
+        float vertical = 0.22f + (1f - nightFactor) * 0.62f;
         drawBuildingShadow(0f, 0f, 2.725f, 2.725f, 4.40f, dirX, dirZ, horizontal, vertical);
         drawBuildingShadow(-10f, 0f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
         drawBuildingShadow(10f, 6f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
@@ -463,11 +502,12 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE);
         GLES20.glDepthMask(false);
         drawingShadow = true;
-        drawShadowHull(hull, 1.30f, 0.025f);
-        drawShadowHull(hull, 1.20f, 0.035f);
-        drawShadowHull(hull, 1.11f, 0.045f);
-        drawShadowHull(hull, 1.045f, 0.055f);
-        drawShadowHull(hull, 1.0f, 0.065f);
+        float shadowStrength = 0.72f + (1f - nightFactor) * 0.55f;
+        drawShadowHull(hull, 1.30f, 0.045f * shadowStrength);
+        drawShadowHull(hull, 1.20f, 0.065f * shadowStrength);
+        drawShadowHull(hull, 1.11f, 0.085f * shadowStrength);
+        drawShadowHull(hull, 1.045f, 0.105f * shadowStrength);
+        drawShadowHull(hull, 1.0f, 0.125f * shadowStrength);
         drawingShadow = false;
         GLES20.glDepthMask(true);
         GLES20.glDisable(GLES20.GL_BLEND);
@@ -815,8 +855,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform3f(buildingMaxLoc, BUILDING_HALF, 4.5f, BUILDING_HALF);
         GLES20.glUniform4f(colorLoc, r, g, b, alpha);
         float angle = (float)Math.toRadians(sunAngle);
+        float daylight = 1f - nightFactor;
+        float elevation = 0.12f + daylight * 0.78f;
         GLES20.glUniform3f(sunDirectionLoc,
-            (float)Math.cos(angle) * 0.68f, 0.72f, (float)Math.sin(angle) * 0.68f);
+            (float)Math.cos(angle) * 0.68f, elevation, (float)Math.sin(angle) * 0.68f);
         GLES20.glUniform1i(memoryLoc, 0);
         GLES20.glUniform1f(playerLoc, drawingPlayer ? 1f : 0f);
         GLES20.glUniform2f(viewportLoc, surfaceWidth, surfaceHeight);
@@ -837,7 +879,6 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glDisableVertexAttribArray(normalLoc);
     }
 
-    void setSunAngle(float degrees) { sunAngle = degrees; }
     void setBlurStrength(float value) { blurStrength = Math.max(0f, Math.min(1f, value)); }
 
     void rotateBy(float delta) {
