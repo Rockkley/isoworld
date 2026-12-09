@@ -32,7 +32,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, buildingLoc, shadowLoc, shadowPolygonLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
     private int postProgram, sceneFbo, sceneTexture, sceneDepth, surfaceWidth, surfaceHeight;
-    private int blurStrengthLoc, fogTimeLoc, viewportLoc;
+    private int blurStrengthLoc, fogTimeLoc, viewportLoc, nightFactorLoc;
     private volatile float blurStrength = 1.0f;
     private float fogTime = 0f;
     private float dayPhase = 0.25f;
@@ -103,7 +103,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "gl_FragColor=vec4(mix(c.rgb,sum,distanceFactor*uBlurStrength),1.0); }";
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
-        "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
+        "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uNightFactor; uniform float uPlayer; " +
         "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; uniform float uBuilding; " +
         "uniform float uShadow; uniform float uShadowPolygon; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; uniform float uFogTime; uniform vec2 uViewport; " +
         "varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
@@ -174,8 +174,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float fogAmount=1.0-visibility; vec2 screenUv=gl_FragCoord.xy/max(uViewport,vec2(1.0)); float edgeDistance=min(min(screenUv.x,1.0-screenUv.x),min(screenUv.y,1.0-screenUv.y)); float edgeBand=1.0-smoothstep(0.025,0.22,edgeDistance); float farEdgeFog=edgeBand*smoothstep(18.0,34.0,dist)*(1.0-uPlayer)*0.88; fogAmount=max(fogAmount,farEdgeFog); " +
         " float fogWhiteness=1.0-smoothstep(7.0,34.0,dist); " +
         " vec3 fogBase=mix(vec3(0.34,0.39,0.43),vec3(0.78,0.81,0.83),fogWhiteness); " +
-        " float fogDaylight=clamp((uSunDirection.y-0.12)/0.78,0.0,1.0); " +
-        " float fogNightDim=mix(0.48,1.0,fogDaylight); " +
+        " float fogNightDim=mix(1.0,0.48,clamp(uNightFactor,0.0,1.0)); " +
         " vec3 fogColor=fogBase*(0.97+0.03*cloud)*fogNightDim; " +
         " color=mix(color,fogColor,clamp(fogAmount,0.0,1.0)); " +
         " float distanceMask=clamp((dist-2.5)/21.5,0.0,1.0); " +
@@ -190,6 +189,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         postProgram = link(POST_VS, POST_FS);
         blurStrengthLoc = GLES20.glGetUniformLocation(postProgram, "uBlurStrength");
         fogTimeLoc = GLES20.glGetUniformLocation(program, "uFogTime");
+        nightFactorLoc = GLES20.glGetUniformLocation(program, "uNightFactor");
         viewportLoc = GLES20.glGetUniformLocation(program, "uViewport");
         screenQuad = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         screenQuad.put(new float[]{-1f,-1f, 1f,-1f, -1f,1f, 1f,1f}).position(0);
@@ -861,6 +861,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         float elevation = 0.12f + daylight * 0.78f;
         GLES20.glUniform3f(sunDirectionLoc,
             (float)Math.cos(angle) * 0.68f, elevation, (float)Math.sin(angle) * 0.68f);
+        GLES20.glUniform1f(nightFactorLoc, nightFactor);
         GLES20.glUniform1i(memoryLoc, 0);
         GLES20.glUniform1f(playerLoc, drawingPlayer ? 1f : 0f);
         GLES20.glUniform2f(viewportLoc, surfaceWidth, surfaceHeight);
