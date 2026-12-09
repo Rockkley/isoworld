@@ -132,17 +132,28 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
         " float side=dot(d,vec2(uShadowAxis.y,-uShadowAxis.x))/uShadowRadii.x; " +
         " float along=dot(d,uShadowAxis)/uShadowRadii.y; float radius=length(vec2(side,along)); " +
-        " float ellipseAlpha=(1.0-smoothstep(0.42,1.0,radius))*0.19; " +
+        " float ellipseAlpha=(1.0-smoothstep(0.36,1.08,radius))*0.19; " +
         " ellipseAlpha*=1.0-0.12*smoothstep(0.25,1.0,abs(along)); " +
         " float alpha=mix(ellipseAlpha,vShadowAlpha*uColor.a,uShadowPolygon); " +
-        " gl_FragColor=vec4(0.055,0.070,0.060,alpha); return; } " +
+        " vec2 shadowDelta=vWorldPos.xz-uEye.xz; float shadowDist=length(shadowDelta); " +
+        " float shadowFacing=dot(shadowDelta/max(shadowDist,0.001),uForward); " +
+        " float shadowLive=smoothstep(-0.42,0.42,shadowFacing); " +
+        " shadowLive*=1.0-smoothstep(28.0,40.0,shadowDist); " +
+        " float shadowOcc=buildingOccluded(vWorldPos); " +
+        " shadowLive*=1.0-smoothstep(0.02,0.98,shadowOcc); " +
+        " float shadowFog=1.0-shadowLive; " +
+        " float shadowCloud=sin(vWorldPos.x*0.19+vWorldPos.z*0.13+uFogTime*0.20); " +
+        " shadowFog=clamp(shadowFog*(0.96+0.04*shadowCloud),0.0,1.0); " +
+        " vec3 shadowColor=mix(vec3(0.055,0.070,0.060),vec3(0.38,0.45,0.49),shadowFog*0.72); " +
+        " alpha*=mix(1.0,0.62,shadowFog); " +
+        " gl_FragColor=vec4(shadowColor,alpha); return; } " +
         " vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
         " float facing=dot(delta/max(dist,0.001),uForward); " +
-        " float live=smoothstep(-0.18,0.18,facing); " +
-        " live*=1.0-smoothstep(30.0,38.0,dist); " +
+        " float live=smoothstep(-0.42,0.42,facing); " +
+        " live*=1.0-smoothstep(28.0,40.0,dist); " +
         " float visibility=live; " +
         " float occlusion=buildingOccluded(vWorldPos); " +
-        " visibility*=1.0-smoothstep(0.12,0.88,occlusion); " +
+        " visibility*=1.0-smoothstep(0.02,0.98,occlusion); " +
         " visibility=mix(visibility,1.0,uPlayer); " +
         " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
         " float sunVis=1.0; " +
@@ -153,7 +164,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float cloudB=sin(vWorldPos.x*-0.11+vWorldPos.z*0.23-uFogTime*0.14); " +
         " float cloudC=sin(vWorldPos.x*0.075+vWorldPos.z*-0.09+uFogTime*0.09); " +
         " float cloud=clamp(0.5+0.27*cloudA+0.16*cloudB+0.07*cloudC,0.0,1.0); " +
-        " float fogAmount=(1.0-visibility)*(0.94+0.06*cloud); " +
+        " float fogAmount=(1.0-visibility)*(0.90+0.10*cloud); " +
         " vec3 fogColor=vec3(0.48,0.55,0.59)*(0.97+0.03*cloud); " +
         " color=mix(color,fogColor,clamp(fogAmount,0.0,1.0)); " +
         " float distanceMask=clamp((dist-2.5)/21.5,0.0,1.0); " +
