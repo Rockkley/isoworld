@@ -88,17 +88,19 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         "precision mediump float; uniform sampler2D uScene; uniform vec2 uTexel; " +
         "uniform float uBlurStrength; varying vec2 vUv; " +
         "void main(){ vec4 c=texture2D(uScene,vUv); " +
-        "float radius=clamp(c.a,0.0,1.0)*uBlurStrength*3.0; " +
-        "vec2 d=uTexel*radius; vec3 sum=c.rgb*0.28; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x,0.0)).rgb*0.18; " +
-        "sum+=texture2D(uScene,vUv-vec2(d.x,0.0)).rgb*0.18; " +
-        "sum+=texture2D(uScene,vUv+vec2(0.0,d.y)).rgb*0.18; " +
-        "sum+=texture2D(uScene,vUv-vec2(0.0,d.y)).rgb*0.18; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x*0.72,d.y*0.72)).rgb*0.05; " +
-        "sum+=texture2D(uScene,vUv-vec2(d.x*0.72,d.y*0.72)).rgb*0.05; " +
-        "sum+=texture2D(uScene,vUv+vec2(d.x*0.72,-d.y*0.72)).rgb*0.05; " +
-        "sum+=texture2D(uScene,vUv-vec2(d.x*0.72,-d.y*0.72)).rgb*0.05; " +
-        "gl_FragColor=vec4(mix(c.rgb,sum,clamp(c.a*uBlurStrength,0.0,1.0)),1.0); }";
+        "float distanceFactor=clamp(c.a,0.0,1.0); " +
+        "distanceFactor=distanceFactor*distanceFactor*(3.0-2.0*distanceFactor); " +
+        "float radius=distanceFactor*uBlurStrength*12.0; " +
+        "vec2 d=uTexel*radius; vec3 sum=c.rgb*0.20; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x,0.0)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv-vec2(d.x,0.0)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv+vec2(0.0,d.y)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv-vec2(0.0,d.y)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x*0.707,d.y*0.707)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv-vec2(d.x*0.707,d.y*0.707)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv+vec2(d.x*0.707,-d.y*0.707)).rgb*0.10; " +
+        "sum+=texture2D(uScene,vUv-vec2(d.x*0.707,-d.y*0.707)).rgb*0.10; " +
+        "gl_FragColor=vec4(mix(c.rgb,sum,distanceFactor*uBlurStrength),1.0); }";
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
@@ -145,7 +147,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         " float lighting=0.24+0.76*diffuse; lighting*=mix(0.42,1.0,sunVis); " +
         " vec3 V=normalize(uEye-vWorldPos); float rim=pow(1.0-abs(dot(N,V)),3.0); " +
         " vec3 color=uColor.rgb*lighting; color+=vec3(0.035,0.045,0.055)*rim; " +
-        " float distanceMask=clamp(dist/36.0,0.0,1.0); " +
+        " float distanceMask=clamp((dist-2.5)/21.5,0.0,1.0); " +
         " gl_FragColor=vec4(color*visibility,distanceMask); }";
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
