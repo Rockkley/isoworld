@@ -24,6 +24,17 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private static final float LAMP0_Z = -3.8f;
     private static final float LAMP1_X = -5.8f;
     private static final float LAMP1_Z = 8.7f;
+    private static final float STREET_SIDEWALK_Z = -8.0f;
+    // Approximate solid footprints for the furniture along the promenade.
+    private static final float[][] STREET_COLLIDERS = {
+        {-5.4f, STREET_SIDEWALK_Z, 0.82f},
+        {-10.3f, STREET_SIDEWALK_Z, 0.72f},
+        {-7.6f, STREET_SIDEWALK_Z - 0.15f, 0.28f},
+        {5.4f, STREET_SIDEWALK_Z, 0.82f},
+        {10.3f, STREET_SIDEWALK_Z, 0.72f},
+        {7.6f, STREET_SIDEWALK_Z - 0.15f, 0.28f},
+        {15.5f, STREET_SIDEWALK_Z, 0.32f}
+    };
 
     /**
      * One source of truth for a building's render dimensions, orientation,
@@ -228,7 +239,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glViewport(0, 0, width, height);
         createSceneTarget(width, height);
         float aspect = (float)width / (float)Math.max(1, height);
-        float halfHeight = 10.0f;
+        // The world uses an orthographic camera, so this is the actual zoom control.
+        // A smaller half-height brings the character roughly 28% closer on screen.
+        float halfHeight = 7.8f;
         float halfWidth = halfHeight * aspect;
         // Orthographic projection removes perspective convergence: the scene
         // reads as an isometric game world rather than a full-perspective 3D scene.
@@ -248,11 +261,17 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             int direction = faceCamera ? -move : move;
             float dx = (float)Math.sin(heading) * speed * dt * direction;
             float dz = (float)Math.cos(heading) * speed * dt * direction;
+            float previousX = x;
+            float previousZ = z;
             moveWithCollision(dx, dz);
-            walk += dt * 10f;
+            // Drive the gait from actual distance travelled, not frame time.
+            // This keeps the stride stable through frame-rate fluctuations and wall sliding.
+            float travelled = (float)Math.sqrt((x - previousX) * (x - previousX)
+                + (z - previousZ) * (z - previousZ));
+            walk += travelled * 7.2f;
         } else walk = 0f;
 
-        float distance = 13.0f, elevation = 13.0f;
+        float distance = 9.5f, elevation = 10.5f;
         float cx = x - (float)Math.sin(cameraYaw) * distance;
         float cz = z - (float)Math.cos(cameraYaw) * distance;
         float frameShift = 5.0f;
@@ -273,6 +292,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         drawSceneShadows();
         drawBuildings();
         drawStreetLamps();
+        drawStreetFurniture();
         drawCharacter();
 
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
@@ -362,6 +382,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         }
         if (circleOverlaps(px, pz, LAMP0_X, LAMP0_Z, 0.16f)
                 || circleOverlaps(px, pz, LAMP1_X, LAMP1_Z, 0.16f)) return true;
+        for (float[] obstacle : STREET_COLLIDERS) {
+            if (circleOverlaps(px, pz, obstacle[0], obstacle[1], obstacle[2])) return true;
+        }
         return false;
     }
 
@@ -381,6 +404,13 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         // The paved square remains tiled, but uses one draw per tile.
         drawBox(0f, -0.28f, 0f, 96f, 0.45f, 96f, 0.34f, 0.58f, 0.37f);
         drawBox(0f, -0.015f, 0f, 13.0f, 0.08f, 13.0f, 0.68f, 0.66f, 0.59f);
+
+        // A broad paved promenade connects the starting point to the central square.
+        // Its raised outer curb makes the pavement read as a deliberate city walkway.
+        drawBox(0f, -0.005f, STREET_SIDEWALK_Z, 52.0f, 0.12f, 4.5f,
+            0.64f, 0.63f, 0.57f);
+        drawBox(0f, 0.045f, STREET_SIDEWALK_Z - 2.30f, 52.0f, 0.18f, 0.22f,
+            0.43f, 0.43f, 0.41f);
         for (int gx = -6; gx <= 6; gx++) {
             for (int gz = -6; gz <= 6; gz++) {
                 drawBox(gx, 0.035f, gz, 0.96f, 0.025f, 0.96f,
@@ -666,6 +696,11 @@ public class GameRenderer implements GLSurfaceView.Renderer {
                 0.09f, 2.05f, 0.09f, 0.80f, 0.72f, 0.61f);
             drawBuildingBox(b,  w * 0.34f, 1.08f, front - 0.30f,
                 0.09f, 2.05f, 0.09f, 0.80f, 0.72f, 0.61f);
+            // Contrasting fascia and inset stripe make this facade read as a shopfront.
+            drawBuildingBox(b, 0f, 2.48f, front - 0.34f,
+                w * 0.58f, 0.40f, 0.14f, 0.12f, 0.29f, 0.34f);
+            drawBuildingBox(b, 0f, 2.48f, front - 0.425f,
+                w * 0.42f, 0.075f, 0.035f, 0.93f, 0.69f, 0.30f);
         }
 
         drawingBuilding = false;
@@ -756,6 +791,58 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         drawBox(x + 0.72f, 2.73f, z, 0.40f, 0.06f, 0.42f,
             0.14f, 0.17f, 0.18f);
         drawingBuilding = false;
+    }
+
+    private void drawStreetFurniture() {
+        drawingBuilding = true;
+
+        // Two seating pockets, with simple metal supports and warm timber slats.
+        drawBench(-5.4f, STREET_SIDEWALK_Z);
+        drawBench(5.4f, STREET_SIDEWALK_Z);
+
+        // Raised flower beds add colour and break up the long pavement edge.
+        drawFlowerPlanter(-10.3f, STREET_SIDEWALK_Z);
+        drawFlowerPlanter(10.3f, STREET_SIDEWALK_Z);
+
+        // Public bins sit beside the benches rather than in the walking line.
+        drawTrashBin(-7.6f, STREET_SIDEWALK_Z - 0.15f);
+        drawTrashBin(7.6f, STREET_SIDEWALK_Z - 0.15f);
+
+        // Freestanding wayfinding boards and a smaller marker create a readable street edge.
+        drawStreetSign(15.5f, STREET_SIDEWALK_Z);
+        drawStreetSign(-15.5f, STREET_SIDEWALK_Z);
+
+        drawingBuilding = false;
+    }
+
+    private void drawBench(float x, float z) {
+        // Seat and backrest are timber; the two dark blocks form the metal frame.
+        drawBox(x, 0.57f, z, 1.72f, 0.15f, 0.48f, 0.48f, 0.29f, 0.17f);
+        drawBox(x, 0.96f, z + 0.19f, 1.72f, 0.68f, 0.13f, 0.43f, 0.25f, 0.15f);
+        drawBox(x - 0.62f, 0.31f, z, 0.13f, 0.52f, 0.15f, 0.17f, 0.20f, 0.21f);
+        drawBox(x + 0.62f, 0.31f, z, 0.13f, 0.52f, 0.15f, 0.17f, 0.20f, 0.21f);
+    }
+
+    private void drawFlowerPlanter(float x, float z) {
+        drawBox(x, 0.34f, z, 1.55f, 0.58f, 1.02f, 0.47f, 0.48f, 0.44f);
+        drawBox(x, 0.66f, z, 1.34f, 0.08f, 0.82f, 0.24f, 0.20f, 0.14f);
+        drawBox(x - 0.32f, 0.84f, z, 0.62f, 0.32f, 0.62f, 0.16f, 0.43f, 0.20f);
+        drawBox(x + 0.34f, 0.85f, z + 0.05f, 0.58f, 0.34f, 0.60f, 0.20f, 0.50f, 0.23f);
+        drawBox(x, 0.91f, z - 0.27f, 0.18f, 0.17f, 0.18f, 0.83f, 0.29f, 0.35f);
+    }
+
+    private void drawTrashBin(float x, float z) {
+        drawBox(x, 0.43f, z, 0.43f, 0.76f, 0.43f, 0.20f, 0.27f, 0.27f);
+        drawBox(x, 0.84f, z, 0.52f, 0.11f, 0.52f, 0.13f, 0.18f, 0.19f);
+        drawBox(x, 0.53f, z - 0.22f, 0.27f, 0.10f, 0.035f, 0.08f, 0.11f, 0.11f);
+    }
+
+    private void drawStreetSign(float x, float z) {
+        drawBox(x, 1.08f, z, 0.09f, 2.12f, 0.09f, 0.19f, 0.22f, 0.22f);
+        drawBox(x, 2.00f, z, 1.48f, 0.72f, 0.16f, 0.12f, 0.27f, 0.31f);
+        drawBox(x, 2.00f, z - 0.095f, 1.25f, 0.48f, 0.035f, 0.86f, 0.78f, 0.60f);
+        drawBox(x - 0.35f, 2.00f, z - 0.12f, 0.17f, 0.18f, 0.025f, 0.19f, 0.49f, 0.43f);
+        drawBox(x + 0.16f, 2.00f, z - 0.12f, 0.38f, 0.07f, 0.025f, 0.72f, 0.33f, 0.20f);
     }
 
     private void updateExploredMemory() {
@@ -858,24 +945,41 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private void drawCharacter() {
         drawingPlayer = true;
-        float bob = move == 0 ? 0f : (float)Math.abs(Math.sin(walk)) * 0.07f;
-        float swing = move == 0 ? 0f : (float)Math.sin(walk) * 0.20f;
+        float gait = move == 0 ? 0f : (float)Math.sin(walk);
+        float bob = move == 0 ? 0f : (1f - (float)Math.cos(2f * walk)) * 0.025f;
+        float legPitch = 19f * gait;
+        float armPitch = 14f * gait;
 
-        // Compact, readable character proportions suited to the isometric view.
-        drawRotBox(x, 0.94f + bob, z, 0.48f, 0.72f, 0.30f,
-            heading, 0.18f, 0.39f, 0.78f);
-        drawRotBox(x, 1.55f + bob, z, 0.43f, 0.43f, 0.43f,
-            heading, 0.91f, 0.72f, 0.52f);
+        // Every body part is placed in the character's local coordinate system.
+        // The complete rig rotates together, so the stride follows the heading at every camera angle.
+        drawCharacterPart(0f, 0.94f + bob, 0f, 0.48f, 0.72f, 0.30f,
+            heading, 0f, 0.18f, 0.39f, 0.78f);
+        drawCharacterPart(0f, 1.55f + bob, 0f, 0.43f, 0.43f, 0.43f,
+            heading, 0f, 0.91f, 0.72f, 0.52f);
 
-        drawRotBox(x - 0.14f, 0.36f + bob, z + swing, 0.16f, 0.55f, 0.18f,
-            heading, 0.16f, 0.20f, 0.28f);
-        drawRotBox(x + 0.14f, 0.36f + bob, z - swing, 0.16f, 0.55f, 0.18f,
-            heading, 0.16f, 0.20f, 0.28f);
-        drawRotBox(x - 0.34f, 0.95f + bob, z, 0.15f, 0.63f, 0.16f,
-            heading, 0.84f, 0.61f, 0.43f);
-        drawRotBox(x + 0.34f, 0.95f + bob, z, 0.15f, 0.63f, 0.16f,
-            heading, 0.84f, 0.61f, 0.43f);
+        // Opposite leg phases and opposite arm phases produce a stable natural gait.
+        drawCharacterPart(-0.14f, 0.36f + bob, 0.055f * gait,
+            0.16f, 0.55f, 0.18f, heading, legPitch, 0.16f, 0.20f, 0.28f);
+        drawCharacterPart(0.14f, 0.36f + bob, -0.055f * gait,
+            0.16f, 0.55f, 0.18f, heading, -legPitch, 0.16f, 0.20f, 0.28f);
+        drawCharacterPart(-0.34f, 0.95f + bob, -0.035f * gait,
+            0.15f, 0.63f, 0.16f, heading, -armPitch, 0.84f, 0.61f, 0.43f);
+        drawCharacterPart(0.34f, 0.95f + bob, 0.035f * gait,
+            0.15f, 0.63f, 0.16f, heading, armPitch, 0.84f, 0.61f, 0.43f);
         drawingPlayer = false;
+    }
+
+    private void drawCharacterPart(float localX, float py, float localZ,
+                                   float sx, float sy, float sz,
+                                   float yaw, float pitchDegrees,
+                                   float r, float g, float b) {
+        Matrix.setIdentityM(model, 0);
+        Matrix.translateM(model, 0, x, 0f, z);
+        Matrix.rotateM(model, 0, (float)Math.toDegrees(yaw), 0f, 1f, 0f);
+        Matrix.translateM(model, 0, localX, py, localZ);
+        if (pitchDegrees != 0f) Matrix.rotateM(model, 0, pitchDegrees, 1f, 0f, 0f);
+        Matrix.scaleM(model, 0, sx, sy, sz);
+        draw(r, g, b);
     }
 
     private void drawBox(float px, float py, float pz, float sx, float sy, float sz,
