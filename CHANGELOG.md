@@ -23,3 +23,18 @@
 ### Verification
 - Final Android debug APK build completed successfully, including the lighting-normal, rotated-shadow, batched visibility-memory and prop-collision refinements.
 - GitHub Actions run: https://github.com/Rockkley/isoworld/actions/runs/48452003905
+
+
+## 2026-12-10
+
+### Camera and character animation
+- Zoomed the orthographic follow camera by reducing the projection half-height and bringing the camera closer while preserving its viewing angle.
+- Changed the walking phase to advance from actual distance travelled, preventing the gait from drifting when frame times fluctuate or collision resolution reduces movement.
+- Reworked character-part transforms so arm and leg offsets are expressed in the character's local coordinate system and rotate together with the body.
+- Added alternating leg and opposite arm swing with a smoother body bob.
+
+### Street environment
+- Added a wide paved pedestrian promenade connected to the central square, with a raised curb.
+- Added two benches, two raised flower planters, two public bins and two freestanding wayfinding signs.
+- Added decorative shopfront fascia to the storefront building.
+- Added approximate collision footprints for the street furniture so the player cannot walk through it.
