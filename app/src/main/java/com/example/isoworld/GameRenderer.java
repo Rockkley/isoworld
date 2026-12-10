@@ -19,7 +19,45 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private static final float PI = (float)Math.PI;
     private static final float HALF_PI = PI * 0.5f;
     private static final float BUILDING_HALF = 2.45f;
-    private static final float PLAYER_CLEARANCE = 0.62f;
+    private static final float PLAYER_CLEARANCE = 0.34f;
+    private static final float LAMP0_X = 5.7f;
+    private static final float LAMP0_Z = -3.8f;
+    private static final float LAMP1_X = -5.8f;
+    private static final float LAMP1_Z = 8.7f;
+
+    /**
+     * One source of truth for a building's render dimensions, orientation,
+     * collision footprint and shadow footprint. Rotation is expressed in degrees.
+     */
+    private static final class BuildingSpec {
+        final float x, z, width, depth, height, rotationDegrees;
+        final int roofStyle;
+        final float r, g, b;
+
+        BuildingSpec(float x, float z, float width, float depth, float height,
+                     float rotationDegrees, int roofStyle, float r, float g, float b) {
+            this.x = x;
+            this.z = z;
+            this.width = width;
+            this.depth = depth;
+            this.height = height;
+            this.rotationDegrees = rotationDegrees;
+            this.roofStyle = roofStyle;
+            this.r = r;
+            this.g = g;
+            this.b = b;
+        }
+    }
+
+    // Deliberately varied proportions, rotations and roof silhouettes.
+    private static final BuildingSpec[] BUILDINGS = {
+        new BuildingSpec(  0.0f,  0.0f, 4.8f, 4.1f, 3.25f,   0f, 1, 0.76f, 0.66f, 0.51f),
+        new BuildingSpec(-10.0f,  0.0f, 3.8f, 4.3f, 2.95f,  18f, 0, 0.48f, 0.58f, 0.66f),
+        new BuildingSpec( 10.0f,  6.0f, 4.5f, 3.8f, 4.05f, -16f, 2, 0.67f, 0.46f, 0.35f),
+        new BuildingSpec( -8.0f, 14.0f, 4.4f, 3.8f, 3.35f,  12f, 1, 0.64f, 0.63f, 0.48f),
+        new BuildingSpec( 10.0f,-12.0f, 3.6f, 4.0f, 2.85f,  34f, 3, 0.49f, 0.62f, 0.48f),
+        new BuildingSpec( 18.0f, 14.0f, 4.7f, 4.2f, 3.75f, -28f, 0, 0.54f, 0.57f, 0.63f)
+    };
 
     private float cameraYaw = 0f;
     private float heading = 0f;
@@ -31,12 +69,14 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private boolean faceCamera = false;
 
     private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, buildingLoc, shadowLoc, shadowPolygonLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
+    private int lamp0Loc, lamp1Loc, lampColorLoc, emissiveLoc;
     private int postProgram, sceneFbo, sceneTexture, sceneDepth, surfaceWidth, surfaceHeight;
     private FloatBuffer screenQuad;
     private boolean drawingShadow = false;
     private float shadowCenterX, shadowCenterZ, shadowAxisX, shadowAxisZ, shadowRadiusX, shadowRadiusZ;
     private boolean drawingPlayer = false;
     private boolean drawingBuilding = false;
+    private boolean drawingEmissive = false;
     private volatile float sunAngle = 225f;
     private static final int MEMORY_SIZE = 256;
     private static final float MEMORY_WORLD_SIZE = 96.0f;
@@ -94,50 +134,39 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private static final String FS =
         "precision mediump float; uniform vec4 uColor; " +
         "uniform vec3 uEye; uniform vec2 uForward; uniform vec3 uSunDirection; uniform float uPlayer; " +
-        "uniform vec3 uBuildingMin; uniform vec3 uBuildingMax; uniform sampler2D uMemory; uniform float uBuilding; " +
-        "uniform float uShadow; uniform float uShadowPolygon; uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; " +
+        "uniform vec4 uLamp0; uniform vec4 uLamp1; uniform vec3 uLampColor; uniform float uEmissive; " +
+        "uniform float uBuilding; uniform float uShadow; uniform float uShadowPolygon; " +
+        "uniform vec2 uShadowCenter; uniform vec2 uShadowAxis; uniform vec2 uShadowRadii; " +
         "varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
-        "bool slab(float origin,float dir,float mn,float mx,inout float nearT,inout float farT){ " +
-        " if(abs(dir)<0.0001) return origin>=mn && origin<=mx; " +
-        " float a=(mn-origin)/dir; float b=(mx-origin)/dir; if(a>b){float q=a;a=b;b=q;} " +
-        " nearT=max(nearT,a); farT=min(farT,b); return nearT<=farT; } " +
-        "bool rayBox(vec3 origin,vec3 target,vec3 mn,vec3 mx,out float enterT){ " +
-        " vec3 d=target-origin; float n=0.0; float f=1.0; " +
-        " if(!slab(origin.x,d.x,mn.x,mx.x,n,f)) return false; " +
-        " if(!slab(origin.y,d.y,mn.y,mx.y,n,f)) return false; " +
-        " if(!slab(origin.z,d.z,mn.z,mx.z,n,f)) return false; " +
-        " enterT=n; return f>0.0 && n<=f; } " +
-        "bool insideBox(vec3 p,vec3 mn,vec3 mx){ return all(greaterThanEqual(p,mn-vec3(0.012))) && all(lessThanEqual(p,mx+vec3(0.012))); } " +
-        "bool rayBlocked(vec3 target,vec3 mn,vec3 mx){ float t=0.0; return rayBox(uEye,target,mn,mx,t) && t<0.965; } " +
-        "float buildingOccluded(vec3 p){ vec2 right=vec2(uForward.y,-uForward.x); float blocked=0.0; " +
-        " for(int i=0;i<3;i++){ vec3 q=p; if(i==1) q.xz+=right*0.065; else if(i==2) q.xz-=right*0.065; " +
-        " bool hit=rayBlocked(q,vec3(-2.40,0.0,-2.40),vec3(2.40,4.31,2.40)); " +
-        " hit=hit || rayBlocked(q,vec3(-12.00,0.0,-2.00),vec3(-8.00,4.28,2.00)); " +
-        " hit=hit || rayBlocked(q,vec3(8.00,0.0,4.00),vec3(12.00,4.28,8.00)); " +
-        " hit=hit || rayBlocked(q,vec3(-10.00,0.0,12.00),vec3(-6.00,4.28,16.00)); " +
-        " if(hit) blocked+=0.3333; } return blocked; } " +
-        "float sunlightVisibility(vec3 p){ return 1.0; } " +
-        "void main(){ if(uBuilding>0.5 && vNormal.y>0.72 && vWorldPos.y>1.55) discard; " +
+        "vec3 pointLamp(vec4 lamp, vec3 n){ " +
+        " vec3 delta=lamp.xyz-vWorldPos; float d=length(delta); " +
+        " vec3 L=delta/max(d,0.001); float diffuse=0.28+0.72*max(dot(n,L),0.0); " +
+        " float attenuation=1.0/(1.0+0.20*d+0.095*d*d); " +
+        " vec3 fromLamp=-L; float downBeam=0.22+0.78*smoothstep(0.02,0.88,dot(fromLamp,vec3(0.0,-1.0,0.0))); " +
+        " return uLampColor*(lamp.w*diffuse*attenuation*downBeam); } " +
+        "void main(){ " +
         " if(uShadow>0.5){ vec2 d=vWorldPos.xz-uShadowCenter; " +
-        " float side=dot(d,vec2(uShadowAxis.y,-uShadowAxis.x))/uShadowRadii.x; " +
-        " float along=dot(d,uShadowAxis)/uShadowRadii.y; float radius=length(vec2(side,along)); " +
-        " float ellipseAlpha=(1.0-smoothstep(0.42,1.0,radius))*0.19; " +
-        " ellipseAlpha*=1.0-0.12*smoothstep(0.25,1.0,abs(along)); " +
-        " float alpha=mix(ellipseAlpha,vShadowAlpha*uColor.a,uShadowPolygon); " +
-        " gl_FragColor=vec4(0.055,0.070,0.060,alpha); return; } " +
-        " vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
-        " float facing=dot(delta/max(dist,0.001),uForward); " +
-        " float live=smoothstep(-0.18,0.18,facing); " +
-        " live*=1.0-smoothstep(30.0,38.0,dist); " +
-        " float visibility=live; visibility=mix(visibility,1.0,uPlayer); " +
-        " float occlusion=buildingOccluded(vWorldPos); " +
-        " visibility*=1.0-smoothstep(0.12,0.88,occlusion); " +
-        " vec3 N=normalize(vNormal); float diffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
-        " float sunVis=1.0; " +
-        " float lighting=0.24+0.76*diffuse; lighting*=mix(0.42,1.0,sunVis); " +
+        "  float side=dot(d,vec2(uShadowAxis.y,-uShadowAxis.x))/uShadowRadii.x; " +
+        "  float along=dot(d,uShadowAxis)/uShadowRadii.y; float radius=length(vec2(side,along)); " +
+        "  float ellipseAlpha=(1.0-smoothstep(0.42,1.0,radius))*0.19; " +
+        "  ellipseAlpha*=1.0-0.12*smoothstep(0.25,1.0,abs(along)); " +
+        "  float alpha=mix(ellipseAlpha,vShadowAlpha*uColor.a,uShadowPolygon); " +
+        "  gl_FragColor=vec4(0.055,0.070,0.060,alpha); return; } " +
+        " vec3 N=normalize(vNormal); " +
+        " float sunDiffuse=max(dot(N,normalize(uSunDirection)),0.0); " +
+        " float skyFill=0.12+0.12*max(N.y,0.0); " +
+        " float sunlight=0.32+0.70*sunDiffuse+skyFill; " +
+        " vec3 color=uColor.rgb*sunlight + pointLamp(uLamp0,N) + pointLamp(uLamp1,N); " +
+        " color=mix(color,uColor.rgb*1.65,uEmissive); " +
         " vec3 V=normalize(uEye-vWorldPos); float rim=pow(1.0-abs(dot(N,V)),3.0); " +
-        " vec3 color=uColor.rgb*lighting; color+=vec3(0.035,0.045,0.055)*rim; " +
-        " float distanceMask=clamp(dist/36.0,0.0,1.0); " +
+        " color+=vec3(0.022,0.028,0.034)*rim; " +
+        " float distanceMask=clamp(length(vWorldPos-uEye)/36.0,0.0,1.0); " +
+        " float visibility=1.0; " +
+        " if(uBuilding<0.5 && uPlayer<0.5){ " +
+        "  vec2 delta=vWorldPos.xz-uEye.xz; float dist=length(delta); " +
+        "  float facing=dot(delta/max(dist,0.001),uForward); " +
+        "  visibility=smoothstep(-0.42,0.10,facing)*(1.0-smoothstep(34.0,42.0,dist)); " +
+        " } " +
         " gl_FragColor=vec4(color*visibility,distanceMask); }";
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
@@ -165,6 +194,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         shadowCenterLoc = GLES20.glGetUniformLocation(program, "uShadowCenter");
         shadowAxisLoc = GLES20.glGetUniformLocation(program, "uShadowAxis");
         shadowRadiiLoc = GLES20.glGetUniformLocation(program, "uShadowRadii");
+        lamp0Loc = GLES20.glGetUniformLocation(program, "uLamp0");
+        lamp1Loc = GLES20.glGetUniformLocation(program, "uLamp1");
+        lampColorLoc = GLES20.glGetUniformLocation(program, "uLampColor");
+        emissiveLoc = GLES20.glGetUniformLocation(program, "uEmissive");
         normalLoc = GLES20.glGetAttribLocation(program, "aNormal");
         shadowAlphaLoc = GLES20.glGetAttribLocation(program, "aShadowAlpha");
         shadowPolygonLoc = GLES20.glGetUniformLocation(program, "uShadowPolygon");
@@ -209,9 +242,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         if (move != 0) {
             float speed = 3.0f;
             int direction = faceCamera ? -move : move;
-            float nextX = x + (float)Math.sin(heading) * speed * dt * direction;
-            float nextZ = z + (float)Math.cos(heading) * speed * dt * direction;
-            if (!hitsBuilding(nextX, nextZ)) { x = nextX; z = nextZ; }
+            float dx = (float)Math.sin(heading) * speed * dt * direction;
+            float dz = (float)Math.cos(heading) * speed * dt * direction;
+            moveWithCollision(dx, dz);
             walk += dt * 10f;
         } else walk = 0f;
 
@@ -234,8 +267,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         drawWorld();
         drawSceneShadows();
-        drawBuilding();
-        drawTestBuildings();
+        drawBuildings();
+        drawStreetLamps();
         drawCharacter();
 
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
@@ -286,40 +319,63 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             throw new RuntimeException("Scene framebuffer incomplete: " + status);
     }
 
+    /**
+     * Sweep movement in short increments and resolve the two axes separately.
+     * This prevents tunnelling at high frame times and allows wall sliding.
+     */
+    private void moveWithCollision(float dx, float dz) {
+        int steps = Math.max(1, (int)Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.075f));
+        float stepX = dx / steps;
+        float stepZ = dz / steps;
+        for (int i = 0; i < steps; i++) {
+            if (!hitsBuilding(x + stepX, z)) x += stepX;
+            if (!hitsBuilding(x, z + stepZ)) z += stepZ;
+        }
+    }
+
     private boolean hitsBuilding(float px, float pz) {
-        float limit = BUILDING_HALF + PLAYER_CLEARANCE;
-        if (Math.abs(px) < limit && Math.abs(pz) < limit) return true;
-        return Math.abs(px + 10.0f) < 2.6f && Math.abs(pz) < 2.6f
-            || Math.abs(px - 10.0f) < 2.6f && Math.abs(pz - 6.0f) < 2.6f
-            || Math.abs(px + 8.0f) < 2.6f && Math.abs(pz - 14.0f) < 2.6f;
+        float radius = PLAYER_CLEARANCE;
+        for (BuildingSpec b : BUILDINGS) {
+            float angle = (float)Math.toRadians(b.rotationDegrees);
+            float c = (float)Math.cos(angle);
+            float sn = (float)Math.sin(angle);
+            float dx = px - b.x;
+            float dz = pz - b.z;
+            // Transform the player point into the building's local coordinate system.
+            float lx = c * dx + sn * dz;
+            float lz = -sn * dx + c * dz;
+            float closestX = clamp(lx, -b.width * 0.5f, b.width * 0.5f);
+            float closestZ = clamp(lz, -b.depth * 0.5f, b.depth * 0.5f);
+            float ox = lx - closestX;
+            float oz = lz - closestZ;
+            if (ox * ox + oz * oz < radius * radius) return true;
+        }
+        return false;
+    }
+
+    private float clamp(float v, float min, float max) {
+        return Math.max(min, Math.min(max, v));
     }
 
     private void drawWorld() {
-        // Small ground tiles allow line-of-sight checks without hiding
-        // large visible areas together with a single occluded tile center.
-        for (int gx = -24; gx <= 24; gx++) {
-            for (int gz = -24; gz <= 24; gz++) {
-                drawBox(gx * 2f, -0.28f, gz * 2f, 2f, 0.45f, 2f,
-                    0.34f, 0.58f, 0.37f);
-            }
-        }
-
-        // Build the paved square from small tiles for precise occlusion.
+        // One large ground mesh replaces thousands of individual grass cubes.
+        // The paved square remains tiled, but uses one draw per tile.
+        drawBox(0f, -0.28f, 0f, 96f, 0.45f, 96f, 0.34f, 0.58f, 0.37f);
+        drawBox(0f, -0.015f, 0f, 13.0f, 0.08f, 13.0f, 0.68f, 0.66f, 0.59f);
         for (int gx = -6; gx <= 6; gx++) {
             for (int gz = -6; gz <= 6; gz++) {
-                drawBox(gx, -0.015f, gz, 1f, 0.08f, 1f, 0.68f, 0.66f, 0.59f);
                 drawBox(gx, 0.035f, gz, 0.96f, 0.025f, 0.96f,
                     0.75f, 0.73f, 0.66f);
             }
         }
 
-        // Sparse trees outside the paved area establish scale without clutter.
+        // Low-poly trees with trunks and layered crowns.
         for (int i = -3; i <= 3; i++) {
             if (i == 0) continue;
             float tx = i * 4.8f;
-            drawBox(tx, 0.75f, 5.7f, 0.28f, 1.5f, 0.28f, 0.42f, 0.27f, 0.16f);
-            drawBox(tx, 1.85f, 5.7f, 1.45f, 1.65f, 1.45f, 0.17f, 0.48f, 0.22f);
-            drawBox(tx + 0.18f, 2.55f, 5.7f, 1.0f, 1.0f, 1.0f, 0.21f, 0.56f, 0.25f);
+            drawBox(tx, 0.75f, 5.7f, 0.22f, 1.5f, 0.22f, 0.39f, 0.25f, 0.15f);
+            drawBox(tx, 1.85f, 5.7f, 1.35f, 1.45f, 1.35f, 0.16f, 0.44f, 0.20f);
+            drawBox(tx + 0.12f, 2.48f, 5.7f, 0.92f, 0.94f, 0.92f, 0.20f, 0.52f, 0.24f);
         }
     }
 
@@ -329,10 +385,14 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         float dirZ = -(float)Math.sin(angle);
         float horizontal = 0.68f;
         float vertical = 0.72f;
-        drawBuildingShadow(0f, 0f, 2.725f, 2.725f, 4.40f, dirX, dirZ, horizontal, vertical);
-        drawBuildingShadow(-10f, 0f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
-        drawBuildingShadow(10f, 6f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
-        drawBuildingShadow(-8f, 14f, 2.175f, 2.175f, 4.04f, dirX, dirZ, horizontal, vertical);
+        for (BuildingSpec b : BUILDINGS) {
+            float roofExtra = b.roofStyle == 1 ? Math.min(b.width, b.depth) * 0.20f : 0.28f;
+            drawBuildingShadow(b.x, b.z, b.width * 0.5f + 0.12f,
+                b.depth * 0.5f + 0.12f, b.height + roofExtra,
+                dirX, dirZ, horizontal, vertical);
+        }
+        drawShadow(LAMP0_X, LAMP0_Z, 0.20f, 0.20f, 3.15f, dirX, dirZ, horizontal, vertical);
+        drawShadow(LAMP1_X, LAMP1_Z, 0.20f, 0.20f, 3.15f, dirX, dirZ, horizontal, vertical);
         for (int i = -3; i <= 3; i++) {
             if (i == 0) continue;
             float tx = i * 4.8f;
@@ -464,93 +524,208 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glDisable(GLES20.GL_BLEND);
     }
 
-    private void drawBuilding() {
-        // Four-sided compact building. Every facade has its own entrance and
-        // windows, so rotating around it visibly reveals all four sides.
-        drawBox(0, 0.12f, 0, 5.45f, 0.24f, 5.45f, 0.40f, 0.39f, 0.35f);
-        drawBox(0, 2.08f, 0, 4.8f, 3.85f, 4.8f, 0.78f, 0.68f, 0.53f);
+    private void drawBuildings() {
+        for (BuildingSpec building : BUILDINGS) drawBuilding(building);
+    }
 
-        // Corner pilasters.
+    private void drawBuilding(BuildingSpec b) {
+        drawingBuilding = true;
+        float w = b.width;
+        float d = b.depth;
+        float h = b.height;
+        float trim = 0.88f;
+        float baseR = b.r * 0.72f;
+        float baseG = b.g * 0.72f;
+        float baseB = b.b * 0.72f;
+
+        // Foundation, walls and corner quoins are aligned to the collider.
+        drawBuildingBox(b, 0f, 0.13f, 0f, w + 0.24f, 0.26f, d + 0.24f,
+            0.37f, 0.36f, 0.35f);
+        drawBuildingBox(b, 0f, h * 0.5f + 0.16f, 0f, w, h,
+            d, b.r, b.g, b.b);
+
+        float corner = 0.10f;
         for (int sx : new int[]{-1, 1}) {
             for (int sz : new int[]{-1, 1}) {
-                drawBox(sx * 2.34f, 2.05f, sz * 2.34f,
-                    0.18f, 3.9f, 0.18f, 0.88f, 0.79f, 0.63f);
+                drawBuildingBox(b, sx * (w * 0.5f - corner * 0.5f),
+                    h * 0.5f + 0.16f, sz * (d * 0.5f - corner * 0.5f),
+                    corner, h + 0.02f, corner, trim, trim * 0.94f, trim * 0.82f);
             }
         }
 
-        // Flat roof and raised edge.
-        drawBox(0, 4.08f, 0, 5.15f, 0.28f, 5.15f, 0.34f, 0.36f, 0.38f);
-        drawBox(0, 4.26f, 0, 4.75f, 0.10f, 4.75f, 0.49f, 0.48f, 0.43f);
+        // A narrow horizontal belt gives taller homes a readable floor break.
+        if (h > 3.55f) {
+            drawBuildingBox(b, 0f, 2.35f, 0f, w + 0.07f, 0.10f, d + 0.07f,
+                baseR * 0.92f, baseG * 0.92f, baseB * 0.92f);
+        }
 
-        // Front and rear facades (faces toward -Z and +Z).
-        drawDoorFront(0, -2.435f, 0.95f, 0.70f, 1.9f, 0.30f, 0.19f, 0.13f);
-        drawDoorFront(0, 2.435f, 0.95f, 0.70f, 1.9f, 0.22f, 0.28f, 0.34f);
-        drawWindowFront(-1.25f, -2.445f, 2.55f);
-        drawWindowFront(1.25f, -2.445f, 2.55f);
-        drawWindowFront(-1.25f, 2.445f, 2.55f);
-        drawWindowFront(1.25f, 2.445f, 2.55f);
+        if (b.roofStyle == 1) {
+            // Gable roof: two pitched slabs meet at a ridge and extend beyond the walls.
+            float rise = Math.min(w, d) * 0.22f;
+            float halfRun = w * 0.5f + 0.22f;
+            float slopeLength = (float)Math.sqrt(halfRun * halfRun + rise * rise);
+            float pitch = (float)Math.toDegrees(Math.atan2(rise, halfRun));
+            drawBuildingPart(b, -w * 0.25f, h + rise * 0.5f + 0.16f, 0f,
+                slopeLength, 0.18f, d + 0.34f, 0f, pitch, 0.38f, 0.32f, 0.27f);
+            drawBuildingPart(b, w * 0.25f, h + rise * 0.5f + 0.16f, 0f,
+                slopeLength, 0.18f, d + 0.34f, 0f, -pitch, 0.38f, 0.32f, 0.27f);
+            drawBuildingBox(b, 0f, h + rise + 0.16f, 0f,
+                0.18f, 0.16f, d + 0.40f, 0.31f, 0.27f, 0.23f);
+        } else if (b.roofStyle == 2) {
+            // Hip-inspired roof cap with a deep eave and a raised central crown.
+            drawBuildingBox(b, 0f, h + 0.20f, 0f, w + 0.42f, 0.30f,
+                d + 0.42f, 0.32f, 0.25f, 0.22f);
+            drawBuildingBox(b, 0f, h + 0.43f, 0f, w * 0.72f, 0.20f,
+                d * 0.72f, 0.41f, 0.31f, 0.26f);
+            drawBuildingBox(b, 0f, h + 0.57f, 0f, w * 0.54f, 0.10f,
+                d * 0.54f, 0.49f, 0.37f, 0.29f);
+        } else if (b.roofStyle == 3) {
+            // Asymmetric mono-pitch roof makes this house visibly different.
+            drawBuildingPart(b, 0f, h + 0.22f, 0f, w + 0.38f, 0.20f,
+                d + 0.34f, 0f, -9.0f, 0.31f, 0.38f, 0.30f);
+            drawBuildingBox(b, -w * 0.38f, h + 0.40f, 0f, 0.14f, 0.25f,
+                d + 0.36f, 0.36f, 0.42f, 0.33f);
+        } else {
+            // Flat roof with a parapet and visible roof edge.
+            drawBuildingBox(b, 0f, h + 0.12f, 0f, w + 0.38f, 0.24f,
+                d + 0.38f, 0.35f, 0.38f, 0.39f);
+            drawBuildingBox(b, 0f, h + 0.28f, 0f, w + 0.12f, 0.10f,
+                d + 0.12f, 0.48f, 0.47f, 0.42f);
+            drawBuildingBox(b, 0f, h + 0.42f, -d * 0.18f, w * 0.48f,
+                0.18f, d * 0.30f, 0.42f, 0.42f, 0.39f);
+        }
 
-        // Left and right facades (faces toward -X and +X).
-        drawDoorSide(-2.435f, 0, 0.95f, 0.70f, 1.9f, 0.27f, 0.20f, 0.14f);
-        drawDoorSide(2.435f, 0, 0.95f, 0.70f, 1.9f, 0.19f, 0.27f, 0.33f);
-        drawWindowSide(-2.445f, -1.25f, 2.55f);
-        drawWindowSide(-2.445f, 1.25f, 2.55f);
-        drawWindowSide(2.445f, -1.25f, 2.55f);
-        drawWindowSide(2.445f, 1.25f, 2.55f);
+        // Front entrance: a recessed dark door, stone frame, transom and handle.
+        float doorHeight = Math.min(1.88f, h * 0.67f);
+        float doorWidth = Math.min(0.86f, w * 0.24f);
+        float front = -d * 0.5f - 0.055f;
+        drawBuildingBox(b, 0f, doorHeight * 0.5f, front,
+            doorWidth + 0.18f, doorHeight + 0.12f, 0.10f,
+            0.86f, 0.78f, 0.63f);
+        drawBuildingBox(b, 0f, doorHeight * 0.5f, front - 0.065f,
+            doorWidth, doorHeight, 0.045f, 0.22f, 0.15f, 0.11f);
+        drawBuildingBox(b, 0f, doorHeight + 0.12f, front - 0.02f,
+            doorWidth + 0.24f, 0.12f, 0.16f, 0.91f, 0.82f, 0.68f);
+        drawBuildingBox(b, doorWidth * 0.31f, 0.91f, front - 0.095f,
+            0.055f, 0.08f, 0.035f, 0.91f, 0.70f, 0.30f);
 
-        // A small sign above the front entrance helps identify the front side.
-        drawBox(0, 2.25f, -2.49f, 1.05f, 0.34f, 0.08f, 0.22f, 0.30f, 0.34f);
-        drawBox(0, 2.25f, 2.49f, 1.05f, 0.34f, 0.08f, 0.34f, 0.25f, 0.20f);
+        // Windows on all four facades; frames, glazing, mullions and sills are separate solids.
+        float windowY = h > 3.65f ? 2.35f : Math.min(1.95f, h * 0.63f);
+        float windowWidth = Math.min(0.76f, w * 0.22f);
+        drawBuildingWindowFront(b, -w * 0.27f, windowY, -1f, windowWidth);
+        drawBuildingWindowFront(b,  w * 0.27f, windowY, -1f, windowWidth);
+        drawBuildingWindowFront(b, -w * 0.27f, windowY,  1f, windowWidth);
+        drawBuildingWindowFront(b,  w * 0.27f, windowY,  1f, windowWidth);
+        drawBuildingWindowSide(b, -1f, -d * 0.25f, windowY, windowWidth);
+        drawBuildingWindowSide(b, -1f,  d * 0.25f, windowY, windowWidth);
+        drawBuildingWindowSide(b,  1f, -d * 0.25f, windowY, windowWidth);
+        drawBuildingWindowSide(b,  1f,  d * 0.25f, windowY, windowWidth);
+
+        if (h > 3.65f) {
+            float upperY = h - 0.82f;
+            drawBuildingWindowFront(b, -w * 0.25f, upperY, -1f, windowWidth * 0.88f);
+            drawBuildingWindowFront(b,  w * 0.25f, upperY, -1f, windowWidth * 0.88f);
+            drawBuildingWindowSide(b, 1f, 0f, upperY, windowWidth * 0.88f);
+        }
+
+        if (b.roofStyle == 2) {
+            // Shallow canopy and two supports create a porch/storefront silhouette.
+            drawBuildingBox(b, 0f, 2.15f, front - 0.30f, w * 0.74f, 0.12f,
+                0.65f, 0.30f, 0.34f, 0.35f);
+            drawBuildingBox(b, -w * 0.34f, 1.08f, front - 0.30f,
+                0.09f, 2.05f, 0.09f, 0.80f, 0.72f, 0.61f);
+            drawBuildingBox(b,  w * 0.34f, 1.08f, front - 0.30f,
+                0.09f, 2.05f, 0.09f, 0.80f, 0.72f, 0.61f);
+        }
+
+        drawingBuilding = false;
     }
 
-    private void drawDoorFront(float px, float pz, float py, float sx, float sy,
-                               float r, float g, float b) {
-        drawBox(px, py, pz, sx, sy, 0.10f, r, g, b);
-        drawBox(px, py + sy * 0.5f + 0.08f, pz, sx + 0.18f, 0.12f, 0.16f,
-            0.88f, 0.78f, 0.62f);
-        drawBox(px + sx * 0.28f, py, pz - 0.07f, 0.07f, 0.07f, 0.04f,
-            0.88f, 0.72f, 0.30f);
+    private void drawBuildingBox(BuildingSpec b, float lx, float ly, float lz,
+                                 float sx, float sy, float sz,
+                                 float r, float g, float blue) {
+        drawBuildingPart(b, lx, ly, lz, sx, sy, sz, 0f, 0f, r, g, blue);
     }
 
-    private void drawDoorSide(float px, float pz, float py, float sz, float sy,
-                              float r, float g, float b) {
-        drawBox(px, py, pz, 0.10f, sy, sz, r, g, b);
-        drawBox(px, py + sy * 0.5f + 0.08f, pz, 0.16f, 0.12f, sz + 0.18f,
-            0.88f, 0.78f, 0.62f);
-        drawBox(px + 0.07f, py, pz + sz * 0.28f, 0.04f, 0.07f, 0.07f,
-            0.88f, 0.72f, 0.30f);
+    private void drawBuildingPart(BuildingSpec b, float lx, float ly, float lz,
+                                  float sx, float sy, float sz,
+                                  float rotateY, float tiltZ,
+                                  float r, float g, float blue) {
+        Matrix.setIdentityM(model, 0);
+        Matrix.translateM(model, 0, b.x, 0f, b.z);
+        Matrix.rotateM(model, 0, b.rotationDegrees, 0f, 1f, 0f);
+        Matrix.translateM(model, 0, lx, ly, lz);
+        if (rotateY != 0f) Matrix.rotateM(model, 0, rotateY, 0f, 1f, 0f);
+        if (tiltZ != 0f) Matrix.rotateM(model, 0, tiltZ, 0f, 0f, 1f);
+        Matrix.scaleM(model, 0, sx, sy, sz);
+        draw(r, g, blue);
     }
 
-    private void drawWindowFront(float px, float pz, float py) {
-        drawBox(px, py, pz, 0.88f, 0.92f, 0.10f, 0.91f, 0.84f, 0.69f);
-        drawBox(px, py, pz - 0.065f, 0.70f, 0.74f, 0.035f, 0.30f, 0.62f, 0.72f);
-        drawBox(px, py, pz - 0.09f, 0.045f, 0.74f, 0.025f, 0.88f, 0.84f, 0.70f);
-        drawBox(px, py, pz - 0.09f, 0.70f, 0.045f, 0.025f, 0.88f, 0.84f, 0.70f);
+    private void drawBuildingWindowFront(BuildingSpec b, float lx, float y,
+                                         float face, float width) {
+        float z = face * (b.depth * 0.5f + 0.045f);
+        float glassZ = face * (b.depth * 0.5f + 0.105f);
+        drawBuildingBox(b, lx, y, z, width + 0.14f, 0.98f, 0.09f,
+            0.91f, 0.83f, 0.67f);
+        drawBuildingBox(b, lx, y, glassZ, width, 0.80f, 0.035f,
+            0.20f, 0.43f, 0.52f);
+        drawBuildingBox(b, lx, y, glassZ + face * 0.025f, 0.045f, 0.80f,
+            0.025f, 0.88f, 0.83f, 0.70f);
+        drawBuildingBox(b, lx, y, glassZ + face * 0.025f, width, 0.045f,
+            0.025f, 0.88f, 0.83f, 0.70f);
+        drawBuildingBox(b, lx, y - 0.51f, glassZ, width + 0.20f, 0.09f,
+            0.15f, 0.78f, 0.72f, 0.60f);
     }
 
-    private void drawWindowSide(float px, float pz, float py) {
-        drawBox(px, py, pz, 0.10f, 0.92f, 0.88f, 0.91f, 0.84f, 0.69f);
-        drawBox(px - Math.signum(px) * 0.065f, py, pz, 0.035f, 0.74f, 0.70f,
-            0.30f, 0.62f, 0.72f);
-        drawBox(px - Math.signum(px) * 0.09f, py, pz, 0.025f, 0.74f, 0.045f,
-            0.88f, 0.84f, 0.70f);
-        drawBox(px - Math.signum(px) * 0.09f, py, pz, 0.025f, 0.045f, 0.70f,
-            0.88f, 0.84f, 0.70f);
+    private void drawBuildingWindowSide(BuildingSpec b, float side, float lz,
+                                        float y, float width) {
+        float xFace = side * (b.width * 0.5f + 0.045f);
+        float xGlass = side * (b.width * 0.5f + 0.105f);
+        float rotateY = -side * 90f;
+        drawBuildingPart(b, xFace, y, lz, 0.09f, 0.98f, width + 0.14f,
+            rotateY, 0f, 0.91f, 0.83f, 0.67f);
+        drawBuildingPart(b, xGlass, y, lz, 0.035f, 0.80f, width,
+            rotateY, 0f, 0.20f, 0.43f, 0.52f);
+        drawBuildingPart(b, xGlass + side * 0.025f, y, lz, 0.025f, 0.80f,
+            0.045f, rotateY, 0f, 0.88f, 0.83f, 0.70f);
+        drawBuildingPart(b, xGlass + side * 0.025f, y, lz, 0.025f, 0.045f,
+            width, rotateY, 0f, 0.88f, 0.83f, 0.70f);
+        drawBuildingPart(b, xFace, y - 0.51f, lz, 0.15f, 0.09f,
+            width + 0.20f, rotateY, 0f, 0.78f, 0.72f, 0.60f);
     }
 
-    private void drawTestBuildings() {
-        drawTestBuilding(-10.0f, 0.0f, 4.0f, 3.8f, 0.48f, 0.57f, 0.66f);
-        drawTestBuilding(10.0f, 6.0f, 4.0f, 3.8f, 0.68f, 0.48f, 0.37f);
-        drawTestBuilding(-8.0f, 14.0f, 4.0f, 3.8f, 0.62f, 0.62f, 0.48f);
+    private void drawStreetLamps() {
+        drawStreetLamp(LAMP0_X, LAMP0_Z);
+        drawStreetLamp(LAMP1_X, LAMP1_Z);
     }
 
-    private void drawTestBuilding(float px, float pz, float sx, float height, float r, float g, float b) {
-        drawBox(px, height * 0.5f, pz, sx, height, sx, r, g, b);
-        drawBox(px, height + 0.12f, pz, sx + 0.35f, 0.24f, sx + 0.35f,
-            r * 0.62f, g * 0.62f, b * 0.62f);
-        drawBox(px, 1.45f, pz - sx * 0.501f, 0.95f, 1.25f, 0.08f, 0.22f, 0.48f, 0.58f);
-        drawBox(px - 1.25f, 1.45f, pz - sx * 0.501f, 0.75f, 0.9f, 0.08f, 0.78f, 0.84f, 0.76f);
-        drawBox(px + 1.25f, 1.45f, pz - sx * 0.501f, 0.75f, 0.9f, 0.08f, 0.78f, 0.84f, 0.76f);
+    private void drawStreetLamp(float x, float z) {
+        drawingBuilding = true;
+        // Anchored plinth, faceted metal post, curved-looking arm and lantern cage.
+        drawBox(x, 0.15f, z, 0.34f, 0.30f, 0.34f, 0.16f, 0.19f, 0.21f);
+        drawBox(x, 1.62f, z, 0.12f, 2.92f, 0.12f, 0.19f, 0.22f, 0.23f);
+        drawBox(x, 2.98f, z, 0.19f, 0.14f, 0.19f, 0.28f, 0.31f, 0.31f);
+        drawRotBox(x + 0.34f, 3.02f, z, 0.78f, 0.10f, 0.12f,
+            0f, 0.20f, 0.23f, 0.24f);
+        drawBox(x + 0.72f, 2.93f, z, 0.46f, 0.30f, 0.40f,
+            0.20f, 0.25f, 0.27f);
+        drawBox(x + 0.72f, 2.91f, z - 0.205f, 0.30f, 0.20f, 0.025f,
+            0.91f, 0.72f, 0.43f);
+        drawBox(x + 0.72f, 2.91f, z + 0.205f, 0.30f, 0.20f, 0.025f,
+            0.91f, 0.72f, 0.43f);
+        drawBox(x + 0.72f, 2.91f, z, 0.30f, 0.20f, 0.30f,
+            0.98f, 0.78f, 0.48f);
+        drawingEmissive = true;
+        drawBox(x + 0.72f, 2.76f, z, 0.20f, 0.08f, 0.20f,
+            1.0f, 0.77f, 0.42f);
+        drawingEmissive = false;
+        drawBox(x + 0.72f, 3.13f, z, 0.56f, 0.10f, 0.50f,
+            0.15f, 0.18f, 0.20f);
+        drawBox(x + 0.72f, 3.22f, z, 0.17f, 0.08f, 0.17f,
+            0.31f, 0.34f, 0.34f);
+        drawBox(x + 0.72f, 2.73f, z, 0.40f, 0.06f, 0.42f,
+            0.14f, 0.17f, 0.18f);
+        drawingBuilding = false;
     }
 
     private void updateExploredMemory() {
@@ -595,10 +770,28 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     }
 
     private boolean blockedByBuilding(float ox, float oz, float tx, float tz) {
-        return segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -BUILDING_HALF, 0f, -BUILDING_HALF, BUILDING_HALF, 4.5f, BUILDING_HALF)
-            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -12f, 0f, -2f, -8f, 3.8f, 2f)
-            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, 8f, 0f, 4f, 12f, 3.8f, 8f)
-            || segmentHitsBox(ox, 1.45f, oz, tx, 1.0f, tz, -10f, 0f, 12f, -6f, 3.8f, 16f);
+        for (BuildingSpec b : BUILDINGS) {
+            if (segmentHitsBuilding(ox, oz, tx, tz, b)) return true;
+        }
+        return false;
+    }
+
+    private boolean segmentHitsBuilding(float ox, float oz, float tx, float tz,
+                                        BuildingSpec b) {
+        float angle = (float)Math.toRadians(b.rotationDegrees);
+        float c = (float)Math.cos(angle);
+        float sn = (float)Math.sin(angle);
+        float odx = ox - b.x;
+        float odz = oz - b.z;
+        float tdx = tx - b.x;
+        float tdz = tz - b.z;
+        float localOx = c * odx + sn * odz;
+        float localOz = -sn * odx + c * odz;
+        float localTx = c * tdx + sn * tdz;
+        float localTz = -sn * tdx + c * tdz;
+        return segmentHitsBox(localOx, 1.45f, localOz, localTx, 1.0f, localTz,
+            -b.width * 0.5f, 0f, -b.depth * 0.5f,
+             b.width * 0.5f, b.height + 0.8f, b.depth * 0.5f);
     }
 
     private boolean segmentHitsBox(float ox, float oy, float oz, float tx, float ty, float tz,
@@ -693,6 +886,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform1f(buildingLoc, drawingBuilding ? 1f : 0f);
         GLES20.glUniform1f(shadowLoc, drawingShadow ? 1f : 0f);
         GLES20.glUniform1f(shadowPolygonLoc, 0f);
+        GLES20.glUniform4f(lamp0Loc, LAMP0_X + 0.72f, 2.91f, LAMP0_Z, 2.35f);
+        GLES20.glUniform4f(lamp1Loc, LAMP1_X + 0.72f, 2.91f, LAMP1_Z, 2.10f);
+        GLES20.glUniform3f(lampColorLoc, 1.0f, 0.70f, 0.42f);
+        GLES20.glUniform1f(emissiveLoc, drawingEmissive ? 1f : 0f);
         GLES20.glUniform2f(shadowCenterLoc, shadowCenterX, shadowCenterZ);
         GLES20.glUniform2f(shadowAxisLoc, shadowAxisX, shadowAxisZ);
         GLES20.glUniform2f(shadowRadiiLoc, Math.max(shadowRadiusX, 0.001f), Math.max(shadowRadiusZ, 0.001f));
