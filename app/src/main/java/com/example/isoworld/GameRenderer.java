@@ -759,13 +759,13 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     }
 
     private void updateExploredMemory() {
-        // Remember only ground cells inside the forward 180-degree view cone.
-        // The mask persists between frames, so previously seen geometry remains
-        // as a dim silhouette after it leaves the live visibility cone.
+        // Remember the forward 180-degree view cone. Scan 16 rows per frame
+        // to spread line-of-sight work over time and avoid CPU spikes.
         float fx = (float)Math.sin(heading);
         float fz = (float)Math.cos(heading);
         float half = MEMORY_WORLD_SIZE * 0.5f;
-        for (int iz = 0; iz < MEMORY_SIZE; iz++) {
+        for (int row = 0; row < 16; row++) {
+            int iz = memoryScanRow;
             float wz = -half + (iz + 0.5f) * MEMORY_WORLD_SIZE / MEMORY_SIZE;
             for (int ix = 0; ix < MEMORY_SIZE; ix++) {
                 int index = iz * MEMORY_SIZE + ix;
@@ -780,6 +780,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
                 if (blockedByBuilding(x, z, wx, wz) || blockedByTree(x, z, wx, wz)) continue;
                 explored[index] = (byte)255;
             }
+            memoryScanRow = (memoryScanRow + 1) % MEMORY_SIZE;
         }
         memoryBuffer.clear();
         memoryBuffer.put(explored).position(0);
