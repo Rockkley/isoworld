@@ -21,5 +21,5 @@
 - Added inverse-transpose normal transforms for more consistent directional and point-light shading.
 
 ### Verification
-- Android debug APK build completed successfully after the first rendering/collision refactor.
-- A follow-up build is running for the final lighting-normal, rotated-shadow and collision refinements.
+- Final Android debug APK build completed successfully, including the lighting-normal, rotated-shadow, batched visibility-memory and prop-collision refinements.
+- GitHub Actions run: https://github.com/Rockkley/isoworld/actions/runs/48452003905
