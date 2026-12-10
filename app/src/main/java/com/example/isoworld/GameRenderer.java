@@ -33,7 +33,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         {5.4f, STREET_SIDEWALK_Z, 0.82f},
         {10.3f, STREET_SIDEWALK_Z, 0.72f},
         {7.6f, STREET_SIDEWALK_Z - 0.15f, 0.28f},
-        {15.5f, STREET_SIDEWALK_Z, 0.32f}
+        {15.5f, STREET_SIDEWALK_Z, 0.32f},
+        {-15.5f, STREET_SIDEWALK_Z, 0.32f}
     };
 
     /**
@@ -268,7 +269,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             // This keeps the stride stable through frame-rate fluctuations and wall sliding.
             float travelled = (float)Math.sqrt((x - previousX) * (x - previousX)
                 + (z - previousZ) * (z - previousZ));
-            walk += travelled * 7.2f;
+            walk += travelled * 3.33f;
         } else walk = 0f;
 
         float distance = 9.5f, elevation = 10.5f;
