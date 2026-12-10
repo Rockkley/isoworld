@@ -69,7 +69,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private boolean faceCamera = false;
 
     private int program, posLoc, normalLoc, shadowAlphaLoc, colorLoc, mvpLoc, modelLoc, eyeLoc, forwardLoc, buildingMinLoc, buildingMaxLoc, memoryLoc, memoryTexture, sunDirectionLoc, playerLoc, buildingLoc, shadowLoc, shadowPolygonLoc, shadowCenterLoc, shadowAxisLoc, shadowRadiiLoc;
-    private int lamp0Loc, lamp1Loc, lampColorLoc, emissiveLoc;
+    private int lamp0Loc, lamp1Loc, lampColorLoc, emissiveLoc, normalMatrixLoc;
     private int postProgram, sceneFbo, sceneTexture, sceneDepth, surfaceWidth, surfaceHeight;
     private FloatBuffer screenQuad;
     private boolean drawingShadow = false;
@@ -85,6 +85,9 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private final float[] projection = new float[16];
     private final float[] view = new float[16];
     private final float[] model = new float[16];
+    private final float[] inverseModel = new float[16];
+    private final float[] normalMatrix = new float[16];
+    private int memoryScanRow = 0;
     private final float[] vp = new float[16];
     private final float[] mvp = new float[16];
     private long last = 0;
@@ -116,10 +119,10 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     };
 
     private static final String VS =
-        "uniform mat4 uMVP; uniform mat4 uModel; attribute vec3 aPos; attribute vec3 aNormal; " +
+        "uniform mat4 uMVP; uniform mat4 uModel; uniform mat4 uNormalMatrix; attribute vec3 aPos; attribute vec3 aNormal; " +
         "attribute float aShadowAlpha; varying float vShadowAlpha; varying vec3 vWorldPos; varying vec3 vNormal; " +
         "void main(){ vec4 world=uModel*vec4(aPos,1.0); vWorldPos=world.xyz; vShadowAlpha=aShadowAlpha; " +
-        "vNormal=normalize(mat3(uModel)*aNormal); gl_Position=uMVP*vec4(aPos,1.0); }";
+        "vNormal=normalize(mat3(uNormalMatrix)*aNormal); gl_Position=uMVP*vec4(aPos,1.0); }";
     private static final String POST_VS =
         "attribute vec2 aPosition; varying vec2 vUv; void main(){ vUv=aPosition*0.5+0.5; gl_Position=vec4(aPosition,0.0,1.0); }";
     private static final String POST_FS =
@@ -182,6 +185,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         colorLoc = GLES20.glGetUniformLocation(program, "uColor");
         mvpLoc = GLES20.glGetUniformLocation(program, "uMVP");
         modelLoc = GLES20.glGetUniformLocation(program, "uModel");
+        normalMatrixLoc = GLES20.glGetUniformLocation(program, "uNormalMatrix");
         eyeLoc = GLES20.glGetUniformLocation(program, "uEye");
         forwardLoc = GLES20.glGetUniformLocation(program, "uForward");
         buildingMinLoc = GLES20.glGetUniformLocation(program, "uBuildingMin");
@@ -344,13 +348,28 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             // Transform the player point into the building's local coordinate system.
             float lx = c * dx + sn * dz;
             float lz = -sn * dx + c * dz;
-            float closestX = clamp(lx, -b.width * 0.5f, b.width * 0.5f);
-            float closestZ = clamp(lz, -b.depth * 0.5f, b.depth * 0.5f);
+            float closestX = clamp(lx, -b.width * 0.5f - 0.12f, b.width * 0.5f + 0.12f);
+            float closestZ = clamp(lz, -b.depth * 0.5f - 0.12f, b.depth * 0.5f + 0.12f);
             float ox = lx - closestX;
             float oz = lz - closestZ;
             if (ox * ox + oz * oz < radius * radius) return true;
         }
+
+        // Tree trunks and street-lamp posts are also solid.
+        for (int i = -3; i <= 3; i++) {
+            if (i == 0) continue;
+            if (circleOverlaps(px, pz, i * 4.8f, 5.7f, 0.20f)) return true;
+        }
+        if (circleOverlaps(px, pz, LAMP0_X, LAMP0_Z, 0.16f)
+                || circleOverlaps(px, pz, LAMP1_X, LAMP1_Z, 0.16f)) return true;
         return false;
+    }
+
+    private boolean circleOverlaps(float px, float pz, float cx, float cz, float obstacleRadius) {
+        float dx = px - cx;
+        float dz = pz - cz;
+        float radius = PLAYER_CLEARANCE + obstacleRadius;
+        return dx * dx + dz * dz < radius * radius;
     }
 
     private float clamp(float v, float min, float max) {
@@ -388,7 +407,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         for (BuildingSpec b : BUILDINGS) {
             float roofExtra = b.roofStyle == 1 ? Math.min(b.width, b.depth) * 0.20f : 0.28f;
             drawBuildingShadow(b.x, b.z, b.width * 0.5f + 0.12f,
-                b.depth * 0.5f + 0.12f, b.height + roofExtra,
+                b.depth * 0.5f + 0.12f, b.height + roofExtra, b.rotationDegrees,
                 dirX, dirZ, horizontal, vertical);
         }
         drawShadow(LAMP0_X, LAMP0_Z, 0.20f, 0.20f, 3.15f, dirX, dirZ, horizontal, vertical);
@@ -401,16 +420,27 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     }
 
     private void drawBuildingShadow(float cx, float cz, float halfX, float halfZ, float height,
-                                    float dirX, float dirZ, float horizontal, float vertical) {
+                                    float rotationDegrees, float dirX, float dirZ,
+                                    float horizontal, float vertical) {
         float len = height * horizontal / Math.max(vertical, 0.01f);
         float mag = (float)Math.sqrt(dirX * dirX + dirZ * dirZ);
         float ox = dirX / Math.max(mag, 0.001f) * len;
         float oz = dirZ / Math.max(mag, 0.001f) * len;
-        float[][] p = {
-            {cx-halfX,cz-halfZ},{cx+halfX,cz-halfZ},{cx+halfX,cz+halfZ},{cx-halfX,cz+halfZ},
-            {cx-halfX+ox,cz-halfZ+oz},{cx+halfX+ox,cz-halfZ+oz},
-            {cx+halfX+ox,cz+halfZ+oz},{cx-halfX+ox,cz+halfZ+oz}
+        float a = (float)Math.toRadians(rotationDegrees);
+        float c = (float)Math.cos(a);
+        float sn = (float)Math.sin(a);
+        float[][] local = {
+            {-halfX,-halfZ},{halfX,-halfZ},{halfX,halfZ},{-halfX,halfZ}
         };
+        float[][] p = new float[8][2];
+        for (int i = 0; i < 4; i++) {
+            float wx = cx + c * local[i][0] - sn * local[i][1];
+            float wz = cz + sn * local[i][0] + c * local[i][1];
+            p[i][0] = wx;
+            p[i][1] = wz;
+            p[i + 4][0] = wx + ox;
+            p[i + 4][1] = wz + oz;
+        }
         float[][] hull = convexHull(p);
         if (hull.length < 3) return;
         GLES20.glEnable(GLES20.GL_BLEND);
@@ -790,8 +820,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         float localTx = c * tdx + sn * tdz;
         float localTz = -sn * tdx + c * tdz;
         return segmentHitsBox(localOx, 1.45f, localOz, localTx, 1.0f, localTz,
-            -b.width * 0.5f, 0f, -b.depth * 0.5f,
-             b.width * 0.5f, b.height + 0.8f, b.depth * 0.5f);
+            -b.width * 0.5f - 0.12f, 0f, -b.depth * 0.5f - 0.12f,
+             b.width * 0.5f + 0.12f, b.height + 0.8f, b.depth * 0.5f + 0.12f);
     }
 
     private boolean segmentHitsBox(float ox, float oy, float oz, float tx, float ty, float tz,
@@ -870,9 +900,15 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     private void draw(float r, float g, float b, float alpha) {
         Matrix.multiplyMM(mvp, 0, vp, 0, model, 0);
+        if (Matrix.invertM(inverseModel, 0, model, 0)) {
+            Matrix.transposeM(normalMatrix, 0, inverseModel, 0);
+        } else {
+            Matrix.setIdentityM(normalMatrix, 0);
+        }
         GLES20.glUseProgram(program);
         GLES20.glUniformMatrix4fv(mvpLoc, 1, false, mvp, 0);
         GLES20.glUniformMatrix4fv(modelLoc, 1, false, model, 0);
+        GLES20.glUniformMatrix4fv(normalMatrixLoc, 1, false, normalMatrix, 0);
         GLES20.glUniform3f(eyeLoc, x, 1.45f, z);
         GLES20.glUniform2f(forwardLoc, (float)Math.sin(heading), (float)Math.cos(heading));
         GLES20.glUniform3f(buildingMinLoc, -BUILDING_HALF, 0f, -BUILDING_HALF);
