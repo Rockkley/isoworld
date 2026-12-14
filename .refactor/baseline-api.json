@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "repository": "Rockkley/isoworld",
+  "baseline_tag": "baseline-20261213",
+  "baseline_commit": "f0ea16f01287fdf33653d53c2a5c5d82ce29e1e7",
+  "application": {
+    "namespace": "com.example.isoworld",
+    "application_id": "com.example.isoworld",
+    "version_code": 1,
+    "version_name": "1.0",
+    "min_sdk": 23,
+    "compile_sdk": 35,
+    "target_sdk": 35
+  },
+  "manifest_contract": {
+    "launcher_activity": {
+      "class": "com.example.isoworld.MainActivity",
+      "exported": true,
+      "screen_orientation": "landscape",
+      "intent_actions": [
+        "android.intent.action.MAIN"
+      ],
+      "intent_categories": [
+        "android.intent.category.LAUNCHER"
+      ]
+    },
+    "uses_cleartext_traffic": false,
+    "permissions": [],
+    "services": [],
+    "receivers": [],
+    "providers": []
+  },
+  "public_java_surface": [
+    {
+      "class": "com.example.isoworld.MainActivity",
+      "extends": "android.app.Activity",
+      "public_members": [
+        "public void onCreate(android.os.Bundle)"
+      ],
+      "protected_overrides": [
+        "protected void onPause()",
+        "protected void onResume()"
+      ]
+    },
+    {
+      "class": "com.example.isoworld.GameView",
+      "extends": "android.opengl.GLSurfaceView",
+      "public_members": [
+        "public GameView(android.content.Context)",
+        "public void setSunAngle(float)",
+        "public void setMove(int)",
+        "public void turn(int)",
+        "public void turnAround()",
+        "public void toggleFaceCamera()"
+      ]
+    },
+    {
+      "class": "com.example.isoworld.GameRenderer",
+      "implements": [
+        "android.opengl.GLSurfaceView.Renderer"
+      ],
+      "public_members": [
+        "public void onSurfaceCreated(javax.microedition.khronos.opengles.GL10, javax.microedition.khronos.egl.EGLConfig)",
+        "public void onSurfaceChanged(javax.microedition.khronos.opengles.GL10, int, int)",
+        "public void onDrawFrame(javax.microedition.khronos.opengles.GL10)"
+      ],
+      "package_private_controls_not_public_api": [
+        "void setSunAngle(float)",
+        "void rotateBy(float)",
+        "void toggleFaceCamera()",
+        "volatile int move"
+      ]
+    }
+  ],
+  "other_contracts": {
+    "http": [],
+    "cli": [],
+    "grpc": [],
+    "database_schemas": []
+  },
+  "notes": [
+    "No Android permissions or non-activity exported components were declared in AndroidManifest.xml.",
+    "This is an Android application, not a published Java library; the Java surface above records public source symbols plus the Android launcher contract.",
+    "The application exposes no HTTP, CLI, gRPC, or database schema contract in the baseline tree."
+  ]
+}

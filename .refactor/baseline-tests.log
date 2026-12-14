@@ -1,0 +1,51 @@
+Izorpia baseline validation report
+==================================
+
+Repository: Rockkley/isoworld
+Baseline tag: baseline-20261213
+Baseline commit: f0ea16f01287fdf33653d53c2a5c5d82ce29e1e7
+main at capture: f0ea16f01287fdf33653d53c2a5c5d82ce29e1e7
+Tag target: VERIFIED (lightweight tag directly points to the baseline commit)
+Capture date: 2026-12-14
+
+CI build
+--------
+Workflow: .github/workflows/build-android.yml
+Run: 48611170952 (run #137)
+Run URL: https://github.com/Rockkley/isoworld/actions/runs/48611170952
+Event: push
+Run head SHA: f0ea16f01287fdf33653d53c2a5c5d82ce29e1e7
+Conclusion: SUCCESS
+Job: Build debug APK (149383678594) — SUCCESS
+Command: gradle --no-daemon --stacktrace assembleDebug
+Result: BUILD SUCCESSFUL in 11s
+Relevant tasks: :app:compileDebugJavaWithJavac and :app:assembleDebug — SUCCESS
+CI environment: Ubuntu 26.04.1; Java 17.0.21.1+2; Gradle 8.9;
+Android platform 35; Android build-tools 35.0.0.
+AGP version from build.gradle: 8.7.3.
+
+Unit tests
+----------
+NOT RUN / NOT CONFIGURED in the captured baseline workflow.
+The workflow contains only the assembleDebug build command; it does not invoke
+test, testDebugUnitTest, connectedAndroidTest, or another test task.
+The complete baseline tree contains no src/test or src/androidTest files.
+Therefore this report does NOT claim that unit or device tests passed.
+
+Lint / static analysis
+----------------------
+NOT RUN. The captured workflow contains no lint or static-analysis task.
+The compiler emitted a non-fatal note: recompile with -Xlint:deprecation for details.
+
+Local environment checks
+------------------------
+A local Gradle build and local test/lint execution were not performed.
+Git working-tree status: NOT VERIFIED. No local clone/working tree was available;
+the GitHub REST view cannot report local uncommitted changes.
+The CI checkout action was configured with clean: true, but that is not a
+substitute for recording git status --porcelain.
+
+Important limitations
+---------------------
+The successful CI result proves that the tagged commit built a debug APK in CI.
+It does not prove runtime correctness, FPS, rendering quality, or device behavior.

@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "repository": "Rockkley/isoworld",
+  "baseline_tag": "baseline-20261213",
+  "baseline_commit": "f0ea16f01287fdf33653d53c2a5c5d82ce29e1e7",
+  "baseline_tree": "368f8b4d026e20d28245f579169e606f0237d2e1",
+  "tag_type": "lightweight",
+  "tag_target_verified": true,
+  "generated_on": "2026-12-14",
+  "file_count": 12,
+  "tree_truncated": false,
+  "hash_algorithm": "SHA-256",
+  "hash_scope": "Exact UTF-8 file contents returned for the immutable baseline tag; byte sizes are UTF-8 byte counts.",
+  "files": [
+    {
+      "path": ".github/workflows/build-android.yml",
+      "size_bytes": 1150,
+      "language": "YAML",
+      "sha256": "f1a0a8d10d4789886d2a7078a86c71d25cc7cec91ef917bdc3315a838d8b01e0",
+      "git_blob_sha": "1841e6df0fab083180fe279d4234d9466bd8029c"
+    },
+    {
+      "path": "BUILD_STATUS.md",
+      "size_bytes": 54,
+      "language": "Markdown",
+      "sha256": "46022c9e66b94444793c0298050237ceda82a781bb077302e8c64e31bc563859",
+      "git_blob_sha": "bcd86fdcacb0d8c9f2cf53138ab4774191f14d3b"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "size_bytes": 2689,
+      "language": "Markdown",
+      "sha256": "8d42e5279b6ecc50e435aa0cd008c854f19872cf636b1a6d74db9c52ead460c0",
+      "git_blob_sha": "e8a9a4389c64a8a5d33c7f6020e347b30317434a"
+    },
+    {
+      "path": "README.md",
+      "size_bytes": 1752,
+      "language": "Markdown",
+      "sha256": "d76f6f980f75b4314598ae1938d93fc71091e617f0e75e0d0ccbe6909eb4b103",
+      "git_blob_sha": "33d43ebe25960e3edb396ee9b2e1c56074fda45e"
+    },
+    {
+      "path": "app/build.gradle",
+      "size_bytes": 272,
+      "language": "Gradle",
+      "sha256": "488c9364a3c8a7147d4fb1cf5e8b7079af41e45b21a6eed5a96b2e4ff8b2f351",
+      "git_blob_sha": "ebe579c104ad1cdb315e3d1f80e15a273b31c66f"
+    },
+    {
+      "path": "app/src/main/AndroidManifest.xml",
+      "size_bytes": 638,
+      "language": "XML",
+      "sha256": "aa6b13357a8e42ebefbdb8b7531bc3e317c2008e2da235e067fd2d0151a99dbe",
+      "git_blob_sha": "e02cfc284adb50ca5ef653c715853680ba7f613d"
+    },
+    {
+      "path": "app/src/main/java/com/example/isoworld/GameRenderer.java",
+      "size_bytes": 55139,
+      "language": "Java",
+      "sha256": "1a21b7b26bd19543f2da67cbfa300dcc7bf2767d71c7be6be9ac294af446883c",
+      "git_blob_sha": "51c7b4f67e0262d249286cb1d69ee7fecd091543"
+    },
+    {
+      "path": "app/src/main/java/com/example/isoworld/GameView.java",
+      "size_bytes": 808,
+      "language": "Java",
+      "sha256": "64f725a3c9262df8d9e2b7d22909d3e1177a3a2888b5fb53de6a9ed811a7df6a",
+      "git_blob_sha": "b220ef3056b7e6dee6264568f426e16c514a6ec8"
+    },
+    {
+      "path": "app/src/main/java/com/example/isoworld/MainActivity.java",
+      "size_bytes": 5511,
+      "language": "Java",
+      "sha256": "3b6554309f339f1fcb58409e0a682b82919564bd66d4137bdbe675ef812fdc9f",
+      "git_blob_sha": "a933aaf993e22886439bb524e71c1bce5a5ae5b9"
+    },
+    {
+      "path": "build.gradle",
+      "size_bytes": 73,
+      "language": "Gradle",
+      "sha256": "c3c0cf04da0fc239f391c774554d97d890018ab6e37e87cc62f6070d0c8c9909",
+      "git_blob_sha": "5b7ccba7c566afb5057eaea1b10b99b083851fe4"
+    },
+    {
+      "path": "gradle.properties",
+      "size_bytes": 76,
+      "language": "Properties",
+      "sha256": "4d4c82226865844bdc85391d907a383da4a35d3a3f5348985d5ec3997ab932fe",
+      "git_blob_sha": "3c5e11311bd5f328c2ef0eef1cf06eda2eaf7eae"
+    },
+    {
+      "path": "settings.gradle",
+      "size_bytes": 326,
+      "language": "Gradle",
+      "sha256": "81461c29b12fd306aa5276dbf30d5774c7a996dd628af05e545dc93a131479d9",
+      "git_blob_sha": "ddc25d37d1183d9bbf8ee75b760d30c6f91f87fc"
+    }
+  ],
+  "repository_state": {
+    "current_main_sha_verified_same_as_baseline": true,
+    "git_status": "NOT_VERIFIED",
+    "git_status_reason": "No local checkout is available; GitHub repository REST reads do not expose a local working-tree status."
+  },
+  "dependency_and_build_inventory": {
+    "java": "17 (CI log: 17.0.21.1+2)",
+    "gradle": "8.9 (CI workflow pins Gradle 8.9)",
+    "android_gradle_plugin": "8.7.3",
+    "compile_sdk": 35,
+    "build_tools": "35.0.0",
+    "min_sdk": 23,
+    "target_sdk": 35,
+    "gradle_wrapper_present": false,
+    "dependency_lockfiles_present": false,
+    "declared_external_library_dependencies": []
+  }
+}
