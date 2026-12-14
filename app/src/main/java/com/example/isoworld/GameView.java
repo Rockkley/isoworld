@@ -4,19 +4,23 @@ import android.content.Context;
 import android.opengl.GLSurfaceView;
 
 public class GameView extends GLSurfaceView {
-    private final GameRenderer renderer;
+    private final GameRendererPort renderer;
 
     public GameView(Context context) {
+        this(context, new GameRendererAdapter());
+    }
+
+    GameView(Context context, GameRendererPort renderer) {
         super(context);
         setEGLContextClientVersion(2);
-        renderer = new GameRenderer();
+        this.renderer = renderer;
         setRenderer(renderer);
         setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
     }
 
     public void setSunAngle(float degrees) { renderer.setSunAngle(degrees); }
-    public void setMove(int direction) { renderer.move = direction; }
-    public void turn(int direction) { renderer.rotateBy(direction * (float)Math.PI / 4f); }
-    public void turnAround() { renderer.rotateBy((float)Math.PI); }
+    public void setMove(int direction) { renderer.setMove(direction); }
+    public void turn(int direction) { renderer.turn(direction); }
+    public void turnAround() { renderer.turnAround(); }
     public void toggleFaceCamera() { renderer.toggleFaceCamera(); }
 }
