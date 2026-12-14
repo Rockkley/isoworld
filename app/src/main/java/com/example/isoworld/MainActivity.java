@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
 
         FrameLayout root = new FrameLayout(this);
-        game = new GameView(this);
+        game = new GameView(this, new GameRendererAdapter());
         root.addView(game);
 
         LinearLayout left = new LinearLayout(this);
